@@ -8,6 +8,7 @@ import argparse
 import csv
 import ftplib
 import json
+import os
 import socket
 import subprocess
 import time
@@ -23,6 +24,15 @@ FILES = {
     "sar2html": "sar2html/access.log",
     "victim": "victim/victim_app.log",
 }
+
+
+def read_headers():
+    """The API's read key, from the environment or .env, as a request header."""
+    key = os.getenv("API_READ_KEY")
+    if key is None and (ROOT / ".env").exists():
+        lines = (ROOT / ".env").read_text(encoding="utf-8").splitlines()
+        key = next((line.split("=", 1)[1].strip() for line in lines if line.startswith("API_READ_KEY=")), None)
+    return {"X-API-Key": key} if key else {}
 
 
 def file_size(path):

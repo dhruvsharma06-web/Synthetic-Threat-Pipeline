@@ -210,3 +210,8 @@ def test_type_target_is_not_met_while_types_are_untested(trained):
     assert card["split"]["test_attack_runs"] > 0
     if card["attack_type_model"].get("untested_types"):
         assert card["targets"]["attack_type_macro_f1"]["met"] is not True
+
+
+def test_model_from_older_code_counts_as_no_model(tmp_path):
+    joblib.dump({"features": ["events", "distinct_ports"], "kind": "logreg", "model": None}, tmp_path / "model.joblib")
+    assert scorer.load_model(str(tmp_path)) is None

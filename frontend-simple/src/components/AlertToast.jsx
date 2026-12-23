@@ -9,8 +9,9 @@ export default function AlertToast({ alerts }) {
   const [previous, setPrevious] = useState(null);
   const [seen, setSeen] = useState(() => new Set());
   const [latest, setLatest] = useState(null);
+  const [openedAt, setOpenedAt] = useState(""); // newest score in the first answer
   if (alerts && alerts !== previous) {
-    const fresh = previous && alerts.find((alert) => !seen.has(id(alert)));
+    const fresh = previous && alerts.find((alert) => !seen.has(id(alert)) && alert.scored_at > openedAt);
     const keys = alerts.map(id);
     const nextSeen = new Set(seen);
     for (const key of keys) {
@@ -18,6 +19,7 @@ export default function AlertToast({ alerts }) {
       nextSeen.add(key);
     }
     setSeen(new Set([...nextSeen].slice(-SEEN_LIMIT)));
+    if (!previous) setOpenedAt(alerts.map((alert) => alert.scored_at).sort().at(-1) ?? "");
     setPrevious(alerts);
     if (fresh) setLatest(fresh);
   }

@@ -26,7 +26,7 @@ def model_dir_path(model_dir=None):
 
 
 def load_model(model_dir=None):
-    """The trained bundle, or None if not trained yet. Reloads when `make train` replaces the file."""
+    """The trained bundle, or None if there is none for this code. Reloads when `make train` replaces the file."""
     path = os.path.join(model_dir_path(model_dir), "model.joblib")
     try:
         mtime = os.stat(path).st_mtime_ns
@@ -35,7 +35,12 @@ def load_model(model_dir=None):
     with _LOCK:
         if _CACHE.get(path, (None,))[0] != mtime:
             import joblib
-            _CACHE[path] = (mtime, joblib.load(path))
+            bundle = joblib.load(path)
+            unknown = sorted(set(bundle["features"]) - set(features.FEATURES))
+            if unknown:  # trained by older code: scoring with it would fail on every request
+                print(f"[warn] {path} needs features that no longer exist ({', '.join(unknown)}): retrain", flush=True)
+                bundle = None
+            _CACHE[path] = (mtime, bundle)
         return _CACHE[path][1]
 
 

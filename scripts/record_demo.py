@@ -7,7 +7,6 @@ Setup: pip install playwright && playwright install --with-deps chromium
 Run:   python scripts/record_demo.py [--out demo/demo.webm]
 """
 import argparse
-import os
 import subprocess
 import tempfile
 import time
@@ -15,8 +14,8 @@ from pathlib import Path
 
 import requests
 from playwright.sync_api import sync_playwright
+from smoke_range import ROOT, read_headers
 
-ROOT = Path(__file__).resolve().parents[1]
 # localhost, not 127.0.0.1: the API's default CORS origins only allow localhost.
 URL, API = "http://localhost:8081", "http://127.0.0.1:8000"
 SIZE = {"width": 1280, "height": 720}
@@ -43,11 +42,11 @@ PAGES = [  # view, panel heading, caption
 
 def free_ips():
     """Bot addresses from .11 up that the API has no window for, so old results are not shown as new."""
-    key = os.getenv("API_READ_KEY")
+    headers = read_headers()
     for n in range(11, 255):
         ip = f"172.30.127.{n}"
         response = requests.get(f"{API}/alerts", params={"src_ip": ip, "include_normal": True},
-                                headers={"X-API-Key": key} if key else {}, timeout=5)
+                                headers=headers, timeout=5)
         response.raise_for_status()
         if not response.json()["alerts"]:
             yield ip

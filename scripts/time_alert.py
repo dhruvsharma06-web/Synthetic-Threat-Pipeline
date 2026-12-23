@@ -14,7 +14,7 @@ from datetime import datetime
 import requests
 
 from pipeline.parsers import BY_JOB, base
-from scripts.smoke_range import FILES, ROOT
+from scripts.smoke_range import FILES, ROOT, read_headers
 
 IP, SECONDS, LIMIT = "172.30.127.3", 30, 1.5
 BOT = (f"ip addr add {IP}/32 dev eth0 && python -m bots attackers.ssh_brute --bot-id time-alert --rate 1 "
@@ -24,12 +24,14 @@ BOT = (f"ip addr add {IP}/32 dev eth0 && python -m bots attackers.ssh_brute --bo
 def main():
     bot = subprocess.Popen(["docker", "compose", "--profile", "range", "--profile", "bots", "run", "--rm", "--no-deps",
                             "bots", "sh", "-c", BOT], cwd=ROOT)
+    headers = read_headers()
     first_seen, types = {}, set()  # (window end, events in the window) -> when the API first showed it
     finished = time.time()
     while time.time() < finished + 5:  # keep watching for 5 s after the bot ends
         if bot.poll() is None:
             finished = time.time()
-        for a in requests.get("http://127.0.0.1:8000/alerts", params={"src_ip": IP}, timeout=3).json()["alerts"]:
+        reply = requests.get("http://127.0.0.1:8000/alerts", params={"src_ip": IP}, headers=headers, timeout=3)
+        for a in reply.json()["alerts"]:
             if a["window"] == "15m":
                 first_seen.setdefault((a["window_end"], a["events"]), time.time())
                 types.add(a["attack_type"])

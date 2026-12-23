@@ -5,6 +5,10 @@ name: Range
 # dashboard are uploaded, never log files.
 on:
   workflow_dispatch:
+    inputs:
+      hours:
+        description: Hours of bot traffic (2 gives the PRD's 100,000 events)
+        default: "2"
   push:
     branches: [v2-pipeline]
     paths:
@@ -16,6 +20,7 @@ on:
       - "promtail/**"
       - "loki/**"
       - "nginx/**"
+      - "frontend-simple/**"
       - "bots/**"
       - "pipeline/**"
       - "controller/**"
@@ -28,13 +33,13 @@ permissions:
 
 jobs:
   range:
-    # The full run takes over two hours: put [skip range] in the commit message when it would prove nothing new
+    # Put [skip range] in the commit message when a run would prove nothing new
     if: ${{ !contains(github.event.head_commit.message, '[skip range]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 200
     env:
-      # Enough for the PRD's 100,000 labelled events in one job
-      BOT_HOURS: "2"
+      # A push checks the whole chain in about half an hour; its scores rest on little data
+      BOT_HOURS: ${{ inputs.hours || '0.34' }}
       BOT_CONCURRENCY: "24"
       BOT_SEED: "7"
     steps:

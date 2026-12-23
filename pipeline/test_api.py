@@ -105,10 +105,10 @@ def test_cors(client, origin, allowed):
 
 def test_hot_reload_when_model_is_replaced(client, tmp_path):
     path = tmp_path / "model.joblib"
-    joblib.dump({"kind": "isolation_forest", "version": "old"}, path)
+    joblib.dump({"kind": "isolation_forest", "version": "old", "features": []}, path)
     assert client.get("/health").json()["model_version"] == "old"
     replacement = tmp_path / "replacement.joblib"
-    joblib.dump({"kind": "random_forest", "version": "new"}, replacement)
+    joblib.dump({"kind": "random_forest", "version": "new", "features": []}, replacement)
     stamp = path.stat().st_mtime_ns + 1_000_000_000
     os.utime(replacement, ns=(stamp, stamp))
     replacement.replace(path)
