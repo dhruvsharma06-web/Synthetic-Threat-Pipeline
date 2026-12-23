@@ -1,6 +1,6 @@
 # Model card
 
-A fresh clone has no model bundle or generated model card. An earlier model card generated locally recorded an unsupervised IsolationForest trained without labels. Its anomaly score has no measured relationship to the probability of an attack. No attack-type model or real detection scores exist for that training run.
+A fresh clone has no model bundle or generated model card. Train one with the commands below. Without labelled traffic the trainer falls back to an unsupervised IsolationForest, whose anomaly score has no measured relationship to the probability of an attack and which cannot name an attack type.
 
 ## Stages and features
 
@@ -21,16 +21,28 @@ Up to five expanding time folds on the older period provide out-of-fold predicti
 
 | Metric | Target | Current value |
 | --- | --- | --- |
-| Attack recall | At least 95% | not measured yet |
-| Attack precision | At least 90% | not measured yet |
-| False-positive rate | At most 2% | not measured yet |
-| Attack-type macro F1, end to end | At least 0.85 | not measured yet |
-| Median local scoring latency | At most 50 ms | not measured yet |
-| Log-to-alert latency | Under 2 seconds | partial test only, see below |
+| Attack recall | At least 95% | 100% |
+| Attack precision | At least 90% | 100% |
+| False-positive rate | At most 2% | 0% |
+| Attack-type macro F1, end to end | At least 0.85 | 1.00 |
+| Median local scoring latency | At most 50 ms | 11.7 ms |
+| Log-to-alert latency | Under 2 seconds | 0.64 s median, 0.83 s worst to the API, plus up to 0.5 s of dashboard polling |
 
-The local scoring benchmark is separate from ingestion-to-alert latency. The Docker range and overnight bot run have yet to be run, and the under-2-seconds target has only been met in a partial test without Promtail, on made-up traffic (0.8 to 1.4 seconds for six attack types). CI's end-to-end test uses made-up traffic and proves wiring only. The Wazuh profile has not been tested.
+Values come from a [two-hour range run](https://github.com/dhruvsharma06-web/Synthetic-Threat-Pipeline/actions/runs/51329310658) on 2026-12-23 with LightGBM at threshold 0.86. The holdout is the newest 30%: 2,191 finished windows from 48 attack runs and 385 normal runs, none of which appear in training. Windows overlap within a run, so the number of runs is the better measure of evidence. The latency comes from 13 alert updates during one SSH brute force.
 
-Lab detection scores, when available, will measure separation on the collected scenarios. They cannot establish effectiveness against outside attackers. The source-IP fallback and repeated scripted behaviour can make evaluation easier than deployment.
+| Model | Precision | Recall | F1 | False-positive rate |
+| --- | --- | --- | --- | --- |
+| Rule baseline | 0.54 | 0.75 | 0.62 | 7.7% |
+| Isolation forest | 0.31 | 0.98 | 0.47 | 26.0% |
+| v1 baseline, three features | 0.89 | 0.90 | 0.89 | 1.4% |
+| Logistic regression | 0.97 | 0.97 | 0.97 | 0.4% |
+| Random forest | 0.98 | 0.99 | 0.99 | 0.3% |
+| LightGBM (selected) | 1.00 | 1.00 | 1.00 | 0% |
+| LightGBM, windows still filling | 0.99 | 0.88 | 0.93 | 0.1% |
+
+A perfect score is a warning sign, and the generated card says so. A code review found no label or time leak. The likely reason is that scripted bots are easy to tell apart: the strongest feature is the average time between events, which is set by the bot scripts. Cross-validation on the training period gave F1 0.93. A shorter run on the same day, with other traffic and only 6 attack runs in its holdout, gave precision 0.97 and recall 1.00.
+
+These scores measure separation on the collected scenarios. They cannot establish effectiveness against outside attackers. Repeated scripted behaviour makes evaluation easier than deployment. No bot attacks several services from one address, so that case is untested on the range.
 
 ## Regenerate
 

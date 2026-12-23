@@ -24,6 +24,8 @@ flowchart LR
 - The worker keeps the current and previous 15-minute blocks per IP. A late log line can update an older window without overwriting its verdict using only that line. Lines later than that are skipped with a warning. Each block is scored in batches of at most 20,000 events. An IP that sends more than that in one block is judged on its newest events, and while the worker catches up a short window at a batch edge can be judged on part of its events. If Loki or the API is down, the worker keeps up to two hours of unscored events and retries.
 - The honeynet bridge disables NAT masquerading to block its ordinary NAT-based egress while keeping the services reachable within the bridge. This setting does not prove that other routes or host networking cannot provide egress.
 
-- Compose requires an API write key, so a compromised honeypot cannot submit verdicts. Loki has no login, though, so a compromised honeypot could still write or read log lines there.
+- The honeypots and bots use `honeynet`. The scorer, worker, Loki and Promtail use `backend`. The honeypots cannot reach the scorer over the Compose networks. Compose requires an API write key for event submissions. The Loki proxy forwards only `/loki/api/v1/query_range`.
+
+The Range workflow starts the whole range, runs the bots, builds the dataset, trains the model, times a live alert and records a demo video. On pushes, `[skip range]` in the head commit message skips the Range job, and `[full range]` sets bot traffic to two hours. The SOC workflow tests the Wazuh profile and checks that a failed login raises an alert.
 
 See the [interface contract](CONTRACT.md) for schemas and endpoints.

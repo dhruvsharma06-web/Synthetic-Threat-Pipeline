@@ -92,7 +92,7 @@ Standalone Python commands use paths from `config.yaml`. Override them with `LOG
 
 ## Overnight data and training
 
-The overnight run has yet to take place. The dry-run plan estimates about 133,000 labelled events in 8 hours. Compare actual counts and per-class coverage with the data card after collection.
+Two hours with `BOT_CONCURRENCY=24` and `BOT_SEED=7` gave 102,851 labelled events on a GitHub Actions machine. The default, 8 hours with 8 runs at a time, is planned to give about 133,000 but has not been run in full. Compare actual counts and per-class coverage with the data card after collection.
 
 Start the range with bots and leave it running for `BOT_HOURS` hours. Keep the computer awake.
 
@@ -116,20 +116,21 @@ The trainer runs the dataset builder and then training. On Linux, files it write
 
 ## API keys
 
-Send keys in `X-API-Key`. A configured read key protects `/model`, `/data-card`, `/alerts` and `/stats`. The write key also authorizes reads and separately protects `POST /score`. Compose refuses to start without a write key, because the honeypots share a network with the scorer. An empty read key leaves reads open. Standalone serving also accepts an empty write key. `/health` is always open. The Compose worker receives the write key from .env.
+Send keys in `X-API-Key`. A configured read key protects `/model`, `/data-card`, `/alerts` and `/stats`. The write key also authorizes reads and separately protects `POST /score`. Compose requires a write key. It prevents anyone who can reach the API from submitting fake events without the key. An empty read key leaves reads open. Standalone serving also accepts an empty write key. `/health` is always open. The Compose worker receives the write key from .env.
 
 ## Dashboard on Vercel
 
 Use `frontend-simple` as the project root and the `npm run build` script with Vite's `dist` output. Configure the three `VITE_*` connection settings shown above and rebuild. The read key is public by design because it ships in browser JavaScript. Keep the write key on the server.
 
-Include the exact Vercel origin, with scheme, in API `CORS_ORIGINS`. An HTTPS page cannot call an HTTP API. The API needs TLS, and the Loki endpoint needs HTTPS if the browser uses it. The repo supplies neither public TLS termination nor a private browser access gateway. Keep the VM restrictions above by providing private access to those HTTPS endpoints. The bundled Loki proxy accepts the local dashboard addresses only. Add your Vercel origin to the list in [nginx/loki.conf](nginx/loki.conf). After editing `nginx/loki.conf`, run `docker compose --profile range --profile ui restart loki-proxy`. Rerun the start script after changing `CORS_ORIGINS`. The proxy does not authenticate readers. Give viewers access only to logs they may read.
+Include the exact Vercel origin, with scheme, in API `CORS_ORIGINS`. An HTTPS page cannot call an HTTP API. The API needs TLS, and the Loki endpoint needs HTTPS if the browser uses it. The repo supplies neither public TLS termination nor a private browser access gateway. Keep the VM restrictions above by providing private access to those HTTPS endpoints. The bundled Loki proxy forwards only `/loki/api/v1/query_range`. Its default CORS allowlist covers the local dashboard addresses. Add your Vercel origin to the list in [nginx/loki.conf](nginx/loki.conf). After editing `nginx/loki.conf`, run `docker compose --profile range --profile ui restart loki-proxy`. Rerun the start script after changing `CORS_ORIGINS`. The proxy does not authenticate readers. Give viewers access only to logs they may read.
 
 ## Demo-video checklist
 
 - Start before recording and wait for images and services.
 - Show the dashboard and API health, then make a normal request to the lab app.
 - Look for the request in logs and show the dashboard's actual state, including missing data if applicable.
-- Show the generated data and model cards if you have trained. A fresh clone has no generated cards, model bundle or Cowrie logs. State that the Docker range, overnight bot run and under-2-seconds target have yet to be verified in this round. CI uses made-up traffic and checks wiring only. No real detection scores exist.
+- Show the generated data and model cards if you have trained. A fresh clone has no generated cards, model bundle or Cowrie logs. Say that all traffic comes from our own bots and that the scores do not measure detection of real attackers.
+- `python scripts/record_demo.py` records such a video by itself against a running, trained range. Install it first with `pip install playwright` and `playwright install chromium`. The Range workflow also saves one as its `demo` artifact.
 
 ## Troubleshooting
 

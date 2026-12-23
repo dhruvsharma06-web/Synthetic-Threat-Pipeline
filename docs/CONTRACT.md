@@ -29,7 +29,8 @@ Requirement IDs (R1.1 …) refer to the v2 PRD.
 | What | Value |
 |---|---|
 | `honeynet` subnet | `172.30.0.0/16` |
-| Container addresses | `172.30.0.0/24` |
+| `backend` services | Scorer, worker, Loki, Promtail and the Loki proxy |
+| `honeynet` container addresses | `172.30.0.0/24` |
 | Bot source-IP pool | `172.30.64.0/18` |
 
 Service names seen by bots: `cowrie-ssh:2222`, `vsftpd-ftp:21`, `http://dvwa-web` (DVWA at the web root),
