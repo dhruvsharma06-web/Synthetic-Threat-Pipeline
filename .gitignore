@@ -37,6 +37,7 @@ data/
 models/
 *.parquet
 *.joblib
+demo/
 graphify-out/
 .graphifyignore
 *.bak

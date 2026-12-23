@@ -1,7 +1,8 @@
 name: Range
 
 # Boots the real range, checks it, collects labelled bot traffic, trains on it and times a live alert.
-# Everything stays inside the runner. Only the two cards (counts and scores) are uploaded, never logs.
+# Everything stays inside the runner. Only the two cards (counts and scores) and the demo video of the
+# dashboard are uploaded, never log files.
 on:
   workflow_dispatch:
   push:
@@ -25,16 +26,15 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: range-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   range:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 200
     env:
-      BOT_HOURS: "1"
+      # Enough for the PRD's 100,000 labelled events in one job
+      BOT_HOURS: "2"
+      BOT_CONCURRENCY: "24"
+      BOT_SEED: "7"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -59,6 +59,12 @@ jobs:
         run: docker compose --profile tools run --rm trainer
       - name: Time a live alert
         run: python -m scripts.time_alert
+      - name: Record the demo video
+        if: ${{ !cancelled() }}
+        run: |
+          pip install playwright
+          playwright install --with-deps chromium
+          python scripts/record_demo.py
       - name: Show the cards
         if: always()
         run: |
@@ -72,6 +78,12 @@ jobs:
           path: |
             data/data_card.json
             models/model_card.json
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo
+          path: demo/
           if-no-files-found: ignore
       - name: Container logs
         if: failure()

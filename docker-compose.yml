@@ -174,7 +174,7 @@ services:
     build: *pipeline-build
     image: synthetic-threat-pipeline
     command: ["python", "-m", "bots.scheduler", "--hours", "${BOT_HOURS:-8}", "--seed", "${BOT_SEED:-42}",
-              "--ip-pool", "172.30.64.0/18", "--labels-dir", "data/labels"]
+              "--concurrency", "${BOT_CONCURRENCY:-8}", "--ip-pool", "172.30.64.0/18", "--labels-dir", "data/labels"]
     cap_add: [NET_ADMIN]
     volumes:
       - ./data/labels:/app/data/labels
