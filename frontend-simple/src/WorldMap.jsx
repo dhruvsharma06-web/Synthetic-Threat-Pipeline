@@ -59,7 +59,7 @@ export default function WorldMap({ ips, verdicts }) {
       <p className="legend">
         <span className="dot dot-attack" /> Attack (large, solid)
         <span className="dot dot-normal" /> Normal (small)
-        <span className="dot dot-unscored" /> {NO_RECENT_SCORE} (dashed)
+        <span className="dot dot-unscored" /> {NO_RECENT_SCORE} (dashed). Private (lab) addresses have no real place and are drawn around Mumbai.
       </p>
     </section>
   );
