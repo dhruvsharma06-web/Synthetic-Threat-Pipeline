@@ -1,15 +1,18 @@
-﻿# Build phase
-FROM node:20-alpine as build
+# Build phase
+FROM node:22-alpine AS build
 WORKDIR /app
 
 # Copy dependencies and install
-COPY package*.json ./
-RUN npm install
+COPY package.json package-lock.json ./
+RUN npm ci
 
 # Copy the rest of the frontend files
 COPY . ./
 
 # Build the frontend
+ARG VITE_LOKI_URL
+ARG VITE_API_URL
+ARG VITE_API_READ_KEY
 RUN npm run build
 
 # Production phase - Serve the built files using Nginx

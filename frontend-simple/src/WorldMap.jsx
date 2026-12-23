@@ -1,85 +1,66 @@
-import React, { useEffect, useState } from 'react';
-import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet';
-import 'leaflet/dist/leaflet.css';
+import { useEffect, useState } from "react";
+import { MapContainer, TileLayer, CircleMarker, Popup } from "react-leaflet";
+import "leaflet/dist/leaflet.css";
+import Verdict from "./components/Verdict";
+import { pct } from "./format";
+import { locate } from "./geo";
+import { verdictOf } from "./verdicts";
 
-export default function WorldMap({ logs }) {
-  const [locations, setLocations] = useState([]);
+const MAX_MARKERS = 100;
+// Colour, size and outline all differ, so colour is not the only signal.
+const STYLES = {
+  attack: { radius: 9, pathOptions: { color: "#ff6b6b", fillOpacity: 0.7, weight: 3 } },
+  normal: { radius: 6, pathOptions: { color: "#4ade80", fillOpacity: 0.3, weight: 1 } },
+  unscored: { radius: 6, pathOptions: { color: "#94a3b8", fillOpacity: 0.1, weight: 2, dashArray: "3" } },
+};
+
+export default function WorldMap({ ips, verdicts }) {
+  const [places, setPlaces] = useState({});
+  const key = [...new Set(ips)].slice(0, MAX_MARKERS).sort().join(",");
 
   useEffect(() => {
-    if (!logs || logs.length === 0) return;
-
-    // 1. Get Unique IPs from logs
-    const uniqueIps = [...new Set(logs.map(log => log.ip).filter(ip => ip))];
-    
-    // 2. Resolve Locations for each IP
-    resolveLocations(uniqueIps);
-  }, [logs]);
-
-  const resolveLocations = async (ips) => {
-    const newLocations = [];
-
-    for (const ip of ips) {
-      // CHECK: Is it a Private/Local IP? (Docker, LAN, Localhost)
-      if (ip.startsWith('192.') || ip.startsWith('172.') || ip.startsWith('10.') || ip.startsWith('127.')) {
-        // Mock Location for Local Traffic (e.g., Placed in Mumbai for demo)
-        // Add some random jitter so they don't all stack on top of each other
-        const lat = 19.0760 + (Math.random() * 0.1 - 0.05);
-        const lon = 72.8777 + (Math.random() * 0.1 - 0.05);
-        
-        newLocations.push({ ip, lat, lon, country: 'Local Network (Docker)', city: 'Honeynet' });
-        continue;
-      }
-
-      // EXTERNAL IP: Fetch real location from free API
-      try {
-        const res = await fetch(`http://ip-api.com/json/${ip}`);
-        const data = await res.json();
-        if (data.status === 'success') {
-          newLocations.push({ ip, lat: data.lat, lon: data.lon, country: data.country, city: data.city });
-        }
-      } catch (e) {
-        // Ignore fetch errors
-      }
+    let active = true;
+    for (const ip of key ? key.split(",") : []) {
+      locate(ip).then((place) => {
+        if (active && place) setPlaces((prev) => (prev[ip] === place ? prev : { ...prev, [ip]: place }));
+      });
     }
-    setLocations(newLocations);
-  };
+    return () => {
+      active = false;
+    };
+  }, [key]);
 
   return (
-    <div style={styles.mapContainer}>
-      <MapContainer center={[20, 0]} zoom={2} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
-        {/* Dark Mode Map Tiles */}
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-        />
-
-        {/* Render a pulsing red dot for each attacker */}
-        {locations.map((loc, idx) => (
-          <CircleMarker 
-            key={idx} 
-            center={[loc.lat, loc.lon]} 
-            pathOptions={{ color: '#ff0000', fillColor: '#ff0000', fillOpacity: 0.5 }} 
-            radius={8}
-          >
-            <Popup>
-              <strong>{loc.ip}</strong><br />
-              {loc.city}, {loc.country}
-            </Popup>
-          </CircleMarker>
-        ))}
-      </MapContainer>
-    </div>
+    <section aria-label="Source map">
+      <div className="map">
+        <MapContainer center={[20, 30]} zoom={2} scrollWheelZoom={false}>
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          />
+          {(key ? key.split(",") : []).filter((ip) => places[ip]).map((ip) => {
+            const alert = verdicts.get(ip);
+            const verdict = verdictOf(alert);
+            const style = STYLES[verdict];
+            return (
+              // key includes the verdict: react-leaflet does not restyle dashArray in place.
+              <CircleMarker key={`${ip}|${verdict}`} center={[places[ip].lat, places[ip].lon]} {...style}>
+                <Popup>
+                  <strong>{ip}</strong><br />
+                  {places[ip].place}<br />
+                  <Verdict alert={alert} />
+                  {verdict === "attack" && <><br />Confidence: {pct(alert.confidence)}</>}
+                </Popup>
+              </CircleMarker>
+            );
+          })}
+        </MapContainer>
+      </div>
+      <p className="legend">
+        <span className="dot dot-attack" /> Attack (large, solid)
+        <span className="dot dot-normal" /> Normal (small)
+        <span className="dot dot-unscored" /> Not scored (dashed)
+      </p>
+    </section>
   );
 }
-
-const styles = {
-  mapContainer: {
-    height: '350px',
-    width: '100%',
-    marginBottom: '20px',
-    borderRadius: '12px',
-    overflow: 'hidden',
-    border: '1px solid #444',
-    boxShadow: '0 4px 15px rgba(0,0,0,0.3)'
-  }
-};
