@@ -44,7 +44,7 @@ py -3.11 -m venv .venv
 
 ## Optional SOC
 
-Set `WAZUH_ENABLED=true` in `.env`. On the Linux Docker host, run `sudo sysctl -w vm.max_map_count=262144` if the current value is lower. Start with `./start.sh --soc` on Linux or `powershell -ExecutionPolicy Bypass -File .\Start-SOC.ps1 -Soc` on Windows. Allow about 8 GB of RAM for Wazuh. Open the Wazuh dashboard at https://localhost. The Wazuh profile has not been tested.
+Set `WAZUH_ENABLED=true` in `.env`. On the Linux Docker host, run `sudo sysctl -w vm.max_map_count=262144` if the current value is lower. Start with `./start.sh --soc` on Linux or `powershell -ExecutionPolicy Bypass -File .\Start-SOC.ps1 -Soc` on Windows. Allow about 8 GB of RAM for Wazuh. Open the Wazuh dashboard at https://localhost and sign in as `admin`. The SOC workflow on GitHub starts this profile and follows a failed login to a Wazuh alert.
 
 ## Stop
 
@@ -129,7 +129,7 @@ Include the exact Vercel origin, with scheme, in API `CORS_ORIGINS`. An HTTPS pa
 - Start before recording and wait for images and services.
 - Show the dashboard and API health, then make a normal request to the lab app.
 - Look for the request in logs and show the dashboard's actual state, including missing data if applicable.
-- Show the generated data and model cards if you have trained. A fresh clone has no generated cards, model bundle or Cowrie logs. State that the Docker range, overnight bot run and under-2-seconds target have yet to be verified in this round. CI uses made-up traffic and checks wiring only. No real detection scores exist. The Wazuh profile has not been tested.
+- Show the generated data and model cards if you have trained. A fresh clone has no generated cards, model bundle or Cowrie logs. State that the Docker range, overnight bot run and under-2-seconds target have yet to be verified in this round. CI uses made-up traffic and checks wiring only. No real detection scores exist.
 
 ## Troubleshooting
 

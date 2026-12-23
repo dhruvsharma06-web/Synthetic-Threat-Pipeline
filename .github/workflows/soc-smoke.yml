@@ -37,8 +37,9 @@ jobs:
       - name: Indexer takes our password, default logins are refused
         run: |
           docker compose exec -T wazuh.indexer sh -c 'curl -sSfk -u "admin:$INDEXER_PASSWORD" https://localhost:9200/_cluster/health'
-          code=$(docker compose exec -T wazuh.indexer curl -sk -o /dev/null -w '%{http_code}' -u admin:admin https://localhost:9200)
-          echo "indexer admin/admin: $code"; [ "$code" = 401 ]
+          user=admin
+          code=$(docker compose exec -T wazuh.indexer curl -sk -o /dev/null -w '%{http_code}' -u "$user:$user" https://localhost:9200)
+          echo "indexer $user/$user: $code"; [ "$code" = 401 ]
           for user in wazuh wazuh-wui; do
             code=$(docker compose exec -T victim-app curl -sk -o /dev/null -w '%{http_code}' -X POST -u "$user:$user" https://wazuh.manager:55000/security/user/authenticate)
             echo "API $user/$user from the victim: $code"; [ "$code" = 401 ]
