@@ -1,5 +1,7 @@
 import glob
+import hashlib
 import os
+from pathlib import Path
 
 from pipeline.parsers import apache, base, cowrie, flask, vsftpd
 
@@ -30,7 +32,7 @@ def test_base_event():
 
 def test_cowrie(tmp_path):
     p = write(tmp_path, "\n".join([
-        '{"eventid":"cowrie.login.failed","src_ip":"1.2.3.4","username":"root","password":"x","timestamp":"2026-04-22T20:02:08.808273Z"}',
+        '{"eventid":"cowrie.login.failed","src_ip":"1.2.3.4","username":"root","password":"sample-secret","timestamp":"2026-04-22T20:02:08.808273Z"}',
         '{"eventid":"cowrie.login.success","src_ip":"1.2.3.4","username":"root","timestamp":"2026-04-22T20:02:09.000000Z"}',
         '{"eventid":"cowrie.command.input","src_ip":"1.2.3.4","input":"ls -la","timestamp":"2026-04-22T20:02:10.000000Z"}',
         '{"eventid":"cowrie.session.file_download","src_ip":"1.2.3.4","url":"http://e/x.sh","timestamp":"2026-04-22T20:02:11.000000Z"}',
@@ -38,6 +40,9 @@ def test_cowrie(tmp_path):
         'not json {{{',
     ]))
     rows = cowrie.parse(p)
+    assert rows == cowrie.parse_lines(Path(p).read_text(encoding="utf-8").splitlines())
+    assert rows[0]["password_hash"] == hashlib.sha256(b"sample-secret").hexdigest()[:12]
+    assert "sample-secret" not in repr(rows)
     check(rows, "cowrie", "ssh")
     assert [r["event"] for r in rows] == ["login_fail", "login_ok", "command", "download"]
     assert rows[2]["payload"] == "ls -la" and rows[0]["dst_port"] == 2222
@@ -66,6 +71,7 @@ def test_vsftpd(tmp_path):
         'garbage line',
     ]))
     rows = vsftpd.parse(p)
+    assert rows == vsftpd.parse_lines(Path(p).read_text(encoding="utf-8").splitlines())
     check(rows, "vsftpd", "ftp")
     assert [r["event"] for r in rows] == ["login_fail", "login_ok", "upload", "download"]
     assert rows[0]["src_ip"] == "172.18.0.1" and rows[0]["username"] == "admin"
@@ -80,7 +86,7 @@ def test_apache(tmp_path):
     check(rows, "apache", "http", "request")
     assert rows[0]["status_code"] == 302 and rows[0]["dst_port"] == 80
     assert rows[0]["payload"].startswith("GET /login.php?u=a' OR 1=1")
-    assert apache.parse(p, source="dvwa")[0]["source"] == "dvwa"
+    assert rows == apache.parse_lines(Path(p).read_text(encoding="utf-8").splitlines())
 
 
 def test_flask(tmp_path):
@@ -91,3 +97,33 @@ def test_flask(tmp_path):
     check(rows, "flask", "http", "login_fail")
     assert len(rows) == 1 and rows[0]["username"] == "admin"
     assert rows[0]["src_ip"] == "10.0.0.5" and rows[0]["dst_port"] == 5000
+
+
+
+def test_dvwa_body(tmp_path):
+    prefix = '192.0.2.1 - - [22/Apr/2026:20:45:10 +0000] "POST /form?q=%41 HTTP/1.1" 200 1 "-" "-"'
+    lines = [prefix + r' body="note=\"\x3c%25%42"', prefix + ' body="-"']
+    rows = apache.parse(write(tmp_path, "\n".join(lines)))
+    assert rows == apache.parse_lines(lines)
+    assert [row["payload"] for row in rows] == [
+        'POST /form?q=A HTTP/1.1 note="<%B', 'POST /form?q=A HTTP/1.1',
+    ]
+    assert [row["encoded_chars"] for row in rows] == [3, 1]
+
+
+def test_victim_login_and_request(tmp_path):
+    prefix = "2026-04-22 20:45:10,123 - INFO - "
+    lines = [prefix + msg + " - IP: 192.0.2.1" for msg in (
+        "Successful login - User: alice",
+        "Failed login attempt - User: alice - IP: 6.6.6.6",
+        "Request - GET /form?q=%41 - Status: 404",
+    )]
+    rows = flask.parse(write(tmp_path, "\n".join(lines)))
+    assert rows == flask.parse_lines(lines)
+    check(rows, "flask", "http")
+    assert [row["event"] for row in rows] == ["login_ok", "login_fail", "request"]
+    assert {row["src_ip"] for row in rows} == {"192.0.2.1"}
+    assert [row["username"] for row in rows] == ["alice", "alice - IP: 6.6.6.6", None]
+    assert rows[2]["status_code"] == 404
+    assert rows[2]["payload"] == "GET /form?q=A"
+    assert rows[2]["encoded_chars"] == 1

@@ -1,82 +1,116 @@
-"""The one scoring path shared by the API and the Loki worker (CONTRACT B5).
+"""The one scoring path shared by the API and the tests (CONTRACT C5).
 
-Events (common schema) -> window features (reusing features.build) -> the trained
-model.joblib -> per-window alerts. Works for both the supervised detector and the
-IsolationForest fallback, so the service runs even before the bots have labelled data.
+Events (common schema) -> window features (the same features.build the training set uses) -> the
+trained bundle -> per-window alerts. Works for the supervised detector and for the IsolationForest
+fallback, so the service runs even before the bots have labelled data.
 """
 import os
+import threading
+from datetime import UTC, datetime
 
 import numpy as np
 
 from pipeline import features
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_CACHE = {}  # model_dir -> loaded bundle, so the API loads the joblib once
+_CACHE = {}  # path -> (mtime, bundle)
+_LOCK = threading.Lock()
 
 
-def _model_path(model_dir=None):
+def model_dir_path(model_dir=None):
     if model_dir is None:
         import yaml
         with open(os.path.join(ROOT, "config.yaml"), encoding="utf-8") as f:
-            model_dir = os.getenv("MODEL_DIR", yaml.safe_load(f)["model_dir"])
-    return os.path.join(model_dir, "model.joblib")
+            model_dir = os.getenv("MODEL_DIR") or yaml.safe_load(f)["model_dir"]
+    return model_dir if os.path.isabs(model_dir) else os.path.join(ROOT, model_dir)
 
 
-def load_model(model_dir=None, refresh=False):
-    """Load (and cache) the joblib bundle {model, features, kind}. None if not trained yet."""
-    path = _model_path(model_dir)
-    if refresh:
-        _CACHE.pop(path, None)
-    if path not in _CACHE:
-        if not os.path.exists(path):
-            return None
-        import joblib
-        _CACHE[path] = joblib.load(path)
-    return _CACHE[path]
+def load_model(model_dir=None):
+    """The trained bundle, or None if not trained yet. Reloads when `make train` replaces the file."""
+    path = os.path.join(model_dir_path(model_dir), "model.joblib")
+    try:
+        mtime = os.stat(path).st_mtime_ns
+    except FileNotFoundError:
+        return None
+    with _LOCK:
+        if _CACHE.get(path, (None,))[0] != mtime:
+            import joblib
+            _CACHE[path] = (mtime, joblib.load(path))
+        return _CACHE[path][1]
 
 
 def _severity(prediction, score):
     if not prediction:
         return "none"
-    if score is None:
-        return "high"
     return "critical" if score >= 0.8 else "high" if score >= 0.5 else "medium"
 
 
-def score_events(events, model_dir=None):
-    """events: list[dict] -> list of per-window alert dicts (attack rows have prediction=1)."""
+def _predict(bundle, X):
+    model, kind = bundle["model"], bundle["kind"]
+    if kind == "isolation_forest":
+        d = model.decision_function(X)              # 0 or below = anomaly
+        return 1 / (1 + np.exp(10 * d)), (d <= 0).astype(int)
+    p = model.predict_proba(X)[:, 1]
+    return p, (p >= bundle.get("threshold", 0.5)).astype(int)
+
+
+def _service_of(attack_type):
+    prefix = attack_type.split("_", 1)[0]
+    return prefix if prefix in ("ssh", "ftp") else "http"
+
+
+def predict_types(model, X, services):
+    """[(attack_type, confidence)] per row, limited to attacks possible on the services in that window.
+
+    The features don't say which service was hit, and two failed SSH logins look just like two failed
+    FTP logins, but the log does say. (None, None) if the model knows no attack on that service."""
+    p = model.predict_proba(X)
+    allowed = np.array([[_service_of(t) in s.split(",") for t in model.classes_] for s in services])
+    p = np.where(allowed, p, 0.0)
+    total = p.sum(axis=1)
+    best = p.argmax(axis=1)
+    return [(str(model.classes_[k]), round(float(row[k] / t), 4)) if t > 0 else (None, None)
+            for row, k, t in zip(p, best, total, strict=True)]
+
+
+def score_events(events, model_dir=None, since=None):
+    """events: list[dict] -> list of per-window alert dicts (attack windows have prediction=1).
+
+    since: ISO timestamp; only score windows holding an event at or after it."""
     bundle = load_model(model_dir)
     if bundle is None:
         return []
-    feats = features.build(events)
+    feats = features.build(events, since=features.epoch(since) if since else None)
     if feats.empty:
         return []
-    model, cols, kind = bundle["model"], bundle["features"], bundle["kind"]
-    X = feats.reindex(columns=cols).fillna(0)  # tolerate a feature the live data lacks
+    X = feats[bundle["features"]].fillna(0)
+    score, pred = _predict(bundle, X)
 
-    if kind == "isolation_forest":
-        pred = (model.predict(X) == -1).astype(int)              # -1 = anomaly = flagged
-        raw = -model.score_samples(X)                            # higher = more anomalous
-        score = 1 / (1 + np.exp(-(raw - raw.mean())))            # squash to 0..1 for display
-    elif hasattr(model, "predict_proba"):
-        score = model.predict_proba(X)[:, 1]
-        pred = (score >= 0.5).astype(int)
-    else:
-        pred = model.predict(X).astype(int)
-        score = pred.astype(float)
+    types, type_conf = [None] * len(feats), [None] * len(feats)
+    flagged = np.flatnonzero(pred)
+    if bundle.get("type_model") is not None and len(flagged):
+        found = predict_types(bundle["type_model"], X.iloc[flagged], feats["services"].iloc[flagged])
+        for i, (name, confidence) in zip(flagged, found, strict=True):
+            types[i], type_conf[i] = name, confidence
 
+    now = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     out = []
-    for i, (_, r) in enumerate(feats.iterrows()):
-        s = round(float(score[i]), 4)
+    for i, r in enumerate(feats.to_dict("records")):
+        s, flag = round(float(score[i]), 4), int(pred[i])
         out.append({
             "src_ip": r["src_ip"],
             "window": r["window"],
             "window_end": r["window_end"],
+            "last_event": r["last_event"],
             "events": int(r["events"]),
-            "prediction": int(pred[i]),
+            "services": r["services"].split(",") if r["services"] else [],
+            "prediction": flag,
             "score": s,
-            "attack_type": None,          # binary detector; type classifier is deferred (needs multi-type data)
-            "model_kind": kind,
-            "severity": _severity(int(pred[i]), s),
+            "confidence": s if flag else round(1 - s, 4),
+            "attack_type": types[i],
+            "type_confidence": type_conf[i],
+            "model_kind": bundle["kind"],
+            "severity": _severity(flag, s),
+            "scored_at": now,
         })
     return out
