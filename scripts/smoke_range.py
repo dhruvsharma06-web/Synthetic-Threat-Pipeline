@@ -32,6 +32,8 @@ def read_headers():
     if key is None and (ROOT / ".env").exists():
         lines = (ROOT / ".env").read_text(encoding="utf-8").splitlines()
         key = next((line.split("=", 1)[1].strip() for line in lines if line.startswith("API_READ_KEY=")), None)
+        if key and key[0] in "\"'" and key.count(key[0]) > 1:
+            key = key[1:key.index(key[0], 1)]  # Compose strips the quotes too
     return {"X-API-Key": key} if key else {}
 
 

@@ -66,8 +66,16 @@ jobs:
       - name: No service crashed on the way
         if: ${{ !cancelled() }}
         run: |
-          docker inspect -f '{{.Name}} restarts={{.RestartCount}}' $(docker compose --profile '*' ps -aq) | tee /tmp/restarts
-          ! grep -v 'restarts=0$' /tmp/restarts
+          compose="docker compose --profile range --profile ml --profile ui"
+          services=$($compose config --services)
+          [ -n "$services" ]
+          bad=0
+          for service in $services; do
+            state=$(docker inspect -f '{{.State.Status}} restarts={{.RestartCount}}' "$($compose ps -aq "$service")") || state=missing
+            echo "$service $state"
+            [ "$state" = "running restarts=0" ] || bad=1
+          done
+          exit $bad
       - name: Build the dataset and train
         if: ${{ !cancelled() }}
         run: docker compose --profile tools run --rm trainer

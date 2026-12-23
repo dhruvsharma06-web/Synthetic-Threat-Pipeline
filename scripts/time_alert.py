@@ -21,20 +21,26 @@ BOT = (f"ip addr add {IP}/32 dev eth0 && python -m bots attackers.ssh_brute --bo
        f"--duration {SECONDS} --src-ip {IP} --labels-dir /tmp")
 
 
+def alerts(headers):
+    reply = requests.get("http://127.0.0.1:8000/alerts", params={"src_ip": IP}, headers=headers, timeout=3)
+    reply.raise_for_status()
+    return {(a["window_end"], a["events"]): a["attack_type"] for a in reply.json()["alerts"] if a["window"] == "15min"}
+
+
 def main():
+    headers = read_headers()
+    earlier = alerts(headers)  # left over from a previous run of this script
     bot = subprocess.Popen(["docker", "compose", "--profile", "range", "--profile", "bots", "run", "--rm", "--no-deps",
                             "bots", "sh", "-c", BOT], cwd=ROOT)
-    headers = read_headers()
     first_seen, types = {}, set()  # (window end, events in the window) -> when the API first showed it
     finished = time.time()
     while time.time() < finished + 5:  # keep watching for 5 s after the bot ends
         if bot.poll() is None:
             finished = time.time()
-        reply = requests.get("http://127.0.0.1:8000/alerts", params={"src_ip": IP}, headers=headers, timeout=3)
-        for a in reply.json()["alerts"]:
-            if a["window"] == "15min":
-                first_seen.setdefault((a["window_end"], a["events"]), time.time())
-                types.add(a["attack_type"])
+        for update, attack_type in alerts(headers).items():
+            if update not in earlier:
+                first_seen.setdefault(update, time.time())
+                types.add(attack_type)
         time.sleep(0.05)
     lines = base.read_lines(ROOT / "logs" / FILES["cowrie"])
     logged = sorted(datetime.fromisoformat(e["ts"]).timestamp() for e in BY_JOB["cowrie"](lines) if e["src_ip"] == IP)
