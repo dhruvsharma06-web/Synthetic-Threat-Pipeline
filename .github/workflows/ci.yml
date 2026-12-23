@@ -22,7 +22,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: Lint (v2 code)
-        run: ruff check bots pipeline controller
+        run: ruff check bots pipeline controller scripts
       - name: Test
         run: pytest bots pipeline controller -q
 
@@ -41,7 +41,36 @@ jobs:
       - name: Scan
         run: gitleaks detect --no-git --redact --verbose --exit-code 1
 
-# Deferred (needs the Docker range running, so it can't live here yet):
-#   - full-stack smoke test: `docker compose --profile range up` + probe the honeypots/API.
-#     Add as a separate workflow once the compose stack is validated on a machine with Docker.
-#   - frontend eslint: frontend-simple has no eslint config or lockfile yet; wire it when that lands.
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend-simple
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend-simple/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  pipeline-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest pipeline/test_end_to_end.py -q
+
+  compose-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - run: docker compose --profile '*' config -q

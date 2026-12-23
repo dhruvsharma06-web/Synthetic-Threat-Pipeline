@@ -1,0 +1,81 @@
+name: Range
+
+# Boots the real range, checks it, collects labelled bot traffic, trains on it and times a live alert.
+# Everything stays inside the runner. Only the two cards (counts and scores) are uploaded, never logs.
+on:
+  workflow_dispatch:
+  push:
+    branches: [v2-pipeline]
+    paths:
+      - ".github/workflows/range-smoke.yml"
+      - "docker-compose.yml"
+      - "Dockerfile.pipeline"
+      - "Dockerfiles/**"
+      - "victim-laptop/**"
+      - "promtail/**"
+      - "loki/**"
+      - "nginx/**"
+      - "bots/**"
+      - "pipeline/**"
+      - "controller/**"
+      - "scripts/**"
+      - "requirements.txt"
+      - "start.sh"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: range-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  range:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      BOT_HOURS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Start the range (PRD limit is 10 minutes)
+        timeout-minutes: 10
+        run: |
+          cp .env.example .env
+          ./start.sh
+      - name: Smoke test
+        run: python scripts/smoke_range.py --deadline 180
+      - name: Dashboard and Grafana answer
+        run: |
+          curl -fsS --retry 10 --retry-all-errors http://127.0.0.1:8081/ | grep -q '<div id="root"'
+          curl -fsS --retry 10 --retry-all-errors http://127.0.0.1:3000/api/health
+      - name: Collect labelled traffic
+        run: docker compose --profile range --profile bots run --rm bots
+      - name: Build the dataset and train
+        run: docker compose --profile tools run --rm trainer
+      - name: Time a live alert
+        run: python -m scripts.time_alert
+      - name: Show the cards
+        if: always()
+        run: |
+          for card in data/data_card.json models/model_card.json; do
+            [ -f "$card" ] && { echo "### $card"; echo '```json'; cat "$card"; echo; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          done || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cards
+          path: |
+            data/data_card.json
+            models/model_card.json
+          if-no-files-found: ignore
+      - name: Container logs
+        if: failure()
+        run: docker compose --profile '*' logs --no-color --tail 200
+      - name: Stop the range
+        if: always()
+        run: docker compose --profile '*' down -v
