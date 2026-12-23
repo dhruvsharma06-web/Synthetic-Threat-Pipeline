@@ -1,0 +1,74 @@
+name: SOC
+
+# Boots the range with Wazuh and follows one failed login from the victim app to an alert in the indexer.
+on:
+  workflow_dispatch:
+  push:
+    branches: [v2-pipeline]
+    paths:
+      - ".github/workflows/soc-smoke.yml"
+      - "docker-compose.yml"
+      - ".env.example"
+      - "local_rules.xml"
+      - "local_decoder.xml"
+      - "victim-laptop/**"
+      - "start.sh"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: soc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  soc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      COMPOSE_PROFILES: range,soc
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the range with Wazuh
+        run: |
+          sudo sysctl -w vm.max_map_count=262144
+          sed 's/^WAZUH_ENABLED=.*/WAZUH_ENABLED=true/' .env.example > .env
+          ./start.sh --soc
+      - name: Indexer takes our password, default logins are refused
+        run: |
+          docker compose exec -T wazuh.indexer sh -c 'curl -sSfk -u "admin:$INDEXER_PASSWORD" https://localhost:9200/_cluster/health'
+          code=$(docker compose exec -T wazuh.indexer curl -sk -o /dev/null -w '%{http_code}' -u admin:admin https://localhost:9200)
+          echo "indexer admin/admin: $code"; [ "$code" = 401 ]
+          for user in wazuh wazuh-wui; do
+            code=$(docker compose exec -T victim-app curl -sk -o /dev/null -w '%{http_code}' -X POST -u "$user:$user" https://wazuh.manager:55000/security/user/authenticate)
+            echo "API $user/$user from the victim: $code"; [ "$code" = 401 ]
+          done
+      - name: Victim agent is active
+        run: |
+          agent=$(docker compose exec -T victim-app cat /etc/hostname)
+          timeout 180 bash -c "until docker compose exec -T wazuh.manager /var/ossec/bin/agent_control -l | grep -E 'Name: $agent, .*Active'; do sleep 5; done"
+      - name: Dashboard answers and lets admin in
+        run: |
+          . ./.env
+          curl -sSfk --retry 20 --retry-delay 5 --retry-all-errors -o /dev/null -w '%{http_code}\n' \
+            -H 'osd-xsrf: true' -H 'Content-Type: application/json' \
+            -d "{\"username\":\"admin\",\"password\":\"$WAZUH_INDEXER_PASSWORD\"}" https://127.0.0.1/auth/login
+      - name: A failed login becomes an alert
+        run: |
+          cat > "$RUNNER_TEMP/alert.sh" <<'EOF'
+          until docker compose exec -T wazuh.manager bash -c \
+            'curl -sk -u "admin:$INDEXER_PASSWORD" "https://wazuh.indexer:9200/wazuh-alerts-*/_count?q=rule.id:100005"' | grep '"count":[1-9]'; do
+            curl -s -o /dev/null -d 'username=mallory&password=wrong' http://127.0.0.1:5000/login
+            sleep 5
+          done
+          EOF
+          timeout 180 bash "$RUNNER_TEMP/alert.sh"
+      - name: Container logs
+        if: failure()
+        run: |
+          docker compose --profile '*' ps -a
+          docker compose --profile '*' logs --no-color --tail 200
+          docker compose exec -T victim-app tail -n 50 /var/ossec/logs/ossec.log || true
+      - name: Stop the range
+        if: always()
+        run: docker compose --profile '*' down -v

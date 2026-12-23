@@ -79,9 +79,9 @@ Open the dashboard at http://localhost:8081 locally. Port 3000 is Grafana. Port 
 | --- | --- |
 | `DVWA_DB_ROOT_PASSWORD`, `DVWA_DB_PASSWORD` | Set database passwords before launch. |
 | `GRAFANA_ADMIN_PASSWORD` | Password for Grafana's `admin` user. |
-| `WAZUH_INDEXER_PASSWORD` | Optional SOC only. Keep it in sync with the indexer credential. The example uses the image default. |
+| `WAZUH_INDEXER_PASSWORD`, `WAZUH_API_PASSWORD` | Must be present, but only the optional SOC uses them. Allowed characters and length are in .env.example. Sign in to the Wazuh dashboard as `admin` with the first one. Changing it after the first start needs `docker compose --profile "*" down -v`. |
 | `WAZUH_ENABLED` | Controls the victim app's Wazuh integration. The profile switch selects the SOC services. |
-| `BOT_HOURS`, `BOT_SEED` | Scheduler duration and reproducible plan, defaulting to 8 hours and seed 42. Reusing a seed repeats run IDs and source addresses. |
+| `BOT_HOURS`, `BOT_CONCURRENCY`, `BOT_SEED` | Scheduler duration, runs at the same time and reproducible plan, defaulting to 8 hours, 8 runs and seed 42. Reusing a seed repeats run IDs and source addresses. |
 | `HONEYPOT_BIND` | Address the honeypot ports listen on. Defaults to `127.0.0.1`. |
 | `API_WRITE_KEY` | Required. Used by the live worker to submit events. |
 | `API_READ_KEY` | Optional locally. Set it, different from the write key, before exposing the API. |

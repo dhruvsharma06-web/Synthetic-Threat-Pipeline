@@ -240,12 +240,35 @@ services:
     networks: [backend]
 
   # ---------- soc ----------
+  # TLS uses the demo certificates baked into the Wazuh images. Their keys are public, including the indexer's
+  # admin key, so the indexer must stay on `backend` only, away from the honeypots.
   wazuh.indexer:
     profiles: [soc]
-    image: wazuh/wazuh-indexer:4.7.2
+    build:   # the stock image has no HTTP client for the healthcheck
+      dockerfile_inline: |
+        FROM wazuh/wazuh-indexer:4.7.2
+        USER root
+        RUN apt-get update && apt-get install -y --no-install-recommends curl
+        USER wazuh-indexer
     hostname: wazuh.indexer
+    # First boot: replace the image's demo users with our own two, then let the security plugin load them.
+    # Later boots keep the users in the volume, so a new password needs `docker compose down -v`.
+    command:
+      - bash
+      - -c
+      - |
+        set -eo pipefail
+        hash=$$(bash plugins/opensearch-security/tools/hash.sh -env INDEXER_PASSWORD | tail -n 1)
+        cat > opensearch-security/internal_users.yml <<EOF
+        _meta: { type: internalusers, config_version: 2 }
+        admin: { hash: "$$hash", reserved: true, backend_roles: [admin] }
+        kibanaserver: { hash: "$$hash", reserved: true }
+        EOF
+        exec bin/opensearch -Eplugins.security.allow_default_init_securityindex=true \
+          -Ecluster.routing.allocation.disk.threshold_enabled=false
     environment:
-      OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx1g"
+      OPENSEARCH_JAVA_OPTS: "-Xms1g -Xmx1g"
+      INDEXER_PASSWORD: ${WAZUH_INDEXER_PASSWORD:?set in .env}
     ulimits:
       memlock: { soft: -1, hard: -1 }
       nofile: { soft: 65536, hard: 65536 }
@@ -253,46 +276,58 @@ services:
       - wazuh-indexer-data:/var/lib/wazuh-indexer
     healthcheck:
       <<: *tcp-check
-      start_period: 60s
-      test: ["CMD-SHELL", "curl -sk https://localhost:9200 -o /dev/null"]
+      start_period: 180s
+      test: ["CMD-SHELL", "curl -sfk -o /dev/null -u \"admin:$$INDEXER_PASSWORD\" https://localhost:9200"]
     restart: unless-stopped
     networks: [backend]
 
   wazuh.manager:
     profiles: [soc]
-    build:
-      context: .
-      dockerfile: Dockerfile.manager
+    image: wazuh/wazuh-manager:4.7.2
     hostname: wazuh.manager
     ports: ["127.0.0.1:55000:55000", "127.0.0.1:1514:1514"]
     environment:
       INDEXER_URL: https://wazuh.indexer:9200
+      INDEXER_USERNAME: admin
       INDEXER_PASSWORD: ${WAZUH_INDEXER_PASSWORD:?set in .env}
+      FILEBEAT_SSL_VERIFICATION_MODE: none   # the baked certificate is for another host name
+      # The honeypots can reach this API. The image sets this password and gives the other default user,
+      # wazuh/wazuh, a random one.
+      API_USERNAME: wazuh-wui
+      API_PASSWORD: ${WAZUH_API_PASSWORD:?set in .env}
     volumes:
-      - wazuh-manager-data:/var/ossec/data
-      - ./local_rules.xml:/var/ossec/etc/rules/local_rules.xml:ro
-      - ./local_decoder.xml:/var/ossec/etc/decoders/local_decoder.xml:ro
+      - wazuh-manager-etc:/var/ossec/etc
+      - wazuh-manager-queue:/var/ossec/queue
+      # Copied into /var/ossec at boot. Mounted there directly, they would stop the image restoring ossec.conf.
+      - ./local_rules.xml:/wazuh-config-mount/etc/rules/local_rules.xml:ro
+      - ./local_decoder.xml:/wazuh-config-mount/etc/decoders/local_decoder.xml:ro
     depends_on:
       wazuh.indexer: { condition: service_healthy }
     healthcheck:
       <<: *tcp-check
-      start_period: 60s
-      test: ["CMD-SHELL", "/var/ossec/bin/wazuh-control status | grep -q 'wazuh-analysisd is running'"]
+      start_period: 180s
+      test: ["CMD-SHELL", "curl -sfk -o /dev/null -X POST -u \"$$API_USERNAME:$$API_PASSWORD\" https://localhost:55000/security/user/authenticate && /var/ossec/bin/wazuh-control status | grep -q 'wazuh-remoted is running'"]
     restart: unless-stopped
     networks: [honeynet, backend]
 
+  # The image writes its wazuh.yml from these variables at boot, so no config file is mounted.
   wazuh.dashboard:
     profiles: [soc]
     image: wazuh/wazuh-dashboard:4.7.2
     hostname: wazuh.dashboard
     ports: ["127.0.0.1:443:5601"]
     environment:
-      WAZUH_API_URL: https://wazuh.manager:55000
-      INDEXER_URL: https://wazuh.indexer:9200
-    volumes:
-      - ./wazuh-dashboard-config.yml:/usr/share/wazuh-dashboard/data/wazuh/config/wazuh.yml:ro
+      WAZUH_API_URL: https://wazuh.manager
+      API_USERNAME: wazuh-wui
+      API_PASSWORD: ${WAZUH_API_PASSWORD:?set in .env}
+      DASHBOARD_USERNAME: kibanaserver
+      DASHBOARD_PASSWORD: ${WAZUH_INDEXER_PASSWORD:?set in .env}
     depends_on:
       wazuh.manager: { condition: service_healthy }
+    healthcheck:
+      <<: *tcp-check
+      start_period: 180s
+      test: ["CMD", "bash", "-c", "</dev/tcp/localhost/5601"]
     restart: unless-stopped
     networks: [backend]
 
@@ -315,4 +350,5 @@ volumes:
   promtail-positions:
   grafana-storage:
   wazuh-indexer-data:
-  wazuh-manager-data:
+  wazuh-manager-etc:
+  wazuh-manager-queue:

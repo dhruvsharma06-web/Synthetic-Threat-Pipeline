@@ -28,6 +28,8 @@ permissions:
 
 jobs:
   range:
+    # The full run takes over two hours: put [skip range] in the commit message when it would prove nothing new
+    if: ${{ !contains(github.event.head_commit.message, '[skip range]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 200
     env:
