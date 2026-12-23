@@ -38,8 +38,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 200
     env:
-      # A push checks the whole chain in about half an hour; its scores rest on little data
-      BOT_HOURS: ${{ inputs.hours || '0.34' }}
+      # A push checks the whole chain in about half an hour; its scores rest on little data,
+      # unless the commit message says [full range].
+      BOT_HOURS: ${{ inputs.hours || (contains(github.event.head_commit.message, '[full range]') && '2') || '0.34' }}
       BOT_CONCURRENCY: "24"
       BOT_SEED: "7"
     steps:
@@ -62,7 +63,13 @@ jobs:
           curl -fsS --retry 10 --retry-all-errors http://127.0.0.1:3000/api/health
       - name: Collect labelled traffic
         run: docker compose --profile range --profile bots run --rm bots
+      - name: No service crashed on the way
+        if: ${{ !cancelled() }}
+        run: |
+          docker inspect -f '{{.Name}} restarts={{.RestartCount}}' $(docker compose --profile '*' ps -aq) | tee /tmp/restarts
+          ! grep -v 'restarts=0$' /tmp/restarts
       - name: Build the dataset and train
+        if: ${{ !cancelled() }}
         run: docker compose --profile tools run --rm trainer
       - name: Time a live alert
         run: python -m scripts.time_alert

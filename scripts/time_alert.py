@@ -32,7 +32,7 @@ def main():
             finished = time.time()
         reply = requests.get("http://127.0.0.1:8000/alerts", params={"src_ip": IP}, headers=headers, timeout=3)
         for a in reply.json()["alerts"]:
-            if a["window"] == "15m":
+            if a["window"] == "15min":
                 first_seen.setdefault((a["window_end"], a["events"]), time.time())
                 types.add(a["attack_type"])
         time.sleep(0.05)
