@@ -7,6 +7,14 @@ venv/
 *.csv
 *.log
 *.json
+!/frontend-simple/package.json
+!/frontend-simple/package-lock.json
+!/frontend-simple/tsconfig.json
+!/frontend-simple/tsconfig.*.json
+!/frontend-simple/jsconfig.json
+!/frontend-simple/.eslintrc.json
+!/grafana/dashboards/*.json
+/logs/
 
 # OS Files
 .DS_Store
@@ -23,6 +31,7 @@ internal_users.yml
 
 # Build output, data and models
 node_modules/
+/frontend-simple/dist/
 loki/data/
 data/
 models/

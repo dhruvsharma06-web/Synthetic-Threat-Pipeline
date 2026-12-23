@@ -20,7 +20,8 @@ WORKDIR /home/cowrie
 # -------------------------------------------------------------------
 # Clone Cowrie fresh from GitHub
 # -------------------------------------------------------------------
-RUN git clone https://github.com/cowrie/cowrie.git
+ARG COWRIE_REF=v2.6.1
+RUN git clone --depth 1 --branch "$COWRIE_REF" https://github.com/cowrie/cowrie.git
 
 WORKDIR /home/cowrie/cowrie
 
@@ -34,7 +35,11 @@ RUN python3 -m venv cowrie-env \
     && pip install -e ."
 
 # Make sure logs & runtime dirs exist
-RUN mkdir -p /var/log/cowrie var/run && chown -R cowrie:cowrie /var/log/cowrie var/run /home/cowrie
+COPY userdb.txt cowrie.cfg etc/
+ENV TZ=UTC
+# twistd finds the "cowrie" command through src/twisted/plugins
+ENV PYTHONPATH=/home/cowrie/cowrie/src
+RUN mkdir -p var/log/cowrie var/run && chown -R cowrie:cowrie /home/cowrie
 
 USER cowrie
 WORKDIR /home/cowrie/cowrie

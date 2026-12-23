@@ -1,0 +1,6 @@
+ubuntu:x:ubuntu
+admin:x:admin
+pi:x:raspberry
+user:x:user123
+user:x:user
+root:x:root

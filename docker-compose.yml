@@ -2,7 +2,10 @@
 #   range = honeypots + victim app + Loki log pipe (always needed)
 #   soc   = Wazuh indexer/manager/dashboard (heavy, ~8 GB RAM)
 #   ui    = Grafana + React dashboard
-# Example: docker compose --profile range --profile ui up -d --wait
+#   ml    = scorer API and Loki worker
+#   bots  = labelled attack + normal traffic for BOT_HOURS, then exits
+#   tools = one-shot dataset and model training
+# Example: docker compose --profile range --profile ml --profile ui up -d --wait
 
 x-tcp-check: &tcp-check
   interval: 10s
@@ -15,7 +18,7 @@ services:
   cowrie-ssh:
     profiles: [range]
     build: ./Dockerfiles/cowire
-    ports: ["2222:2222"]
+    ports: ["${HONEYPOT_BIND:-127.0.0.1}:2222:2222"]
     volumes:
       - ./logs/cowrie:/home/cowrie/cowrie/var/log/cowrie
     healthcheck:
@@ -27,7 +30,7 @@ services:
   vsftpd-ftp:
     profiles: [range]
     build: ./Dockerfiles/vsftpd
-    ports: ["21:21"]
+    ports: ["${HONEYPOT_BIND:-127.0.0.1}:21:21", "${HONEYPOT_BIND:-127.0.0.1}:40000-40005:40000-40005"]
     volumes:
       - ./logs/vsftpd:/var/log/vsftpd
     healthcheck:
@@ -39,7 +42,7 @@ services:
   sar2html-web:
     profiles: [range]
     build: ./Dockerfiles/sar2html
-    ports: ["80:80"]
+    ports: ["${HONEYPOT_BIND:-127.0.0.1}:80:80"]
     volumes:
       - ./logs/sar2html:/var/log/apache2
     healthcheck:
@@ -65,7 +68,7 @@ services:
   dvwa-web:
     profiles: [range]
     build: ./Dockerfiles/dvwa
-    ports: ["8080:80"]
+    ports: ["${HONEYPOT_BIND:-127.0.0.1}:8080:80"]
     environment:
       DB_SERVER: dvwa-db
       DB_PASSWORD: ${DVWA_DB_PASSWORD:?set in .env}
@@ -83,7 +86,7 @@ services:
   victim-app:
     profiles: [range]
     build: ./victim-laptop
-    ports: ["5000:5000"]
+    ports: ["127.0.0.1:5000:5000"]
     environment:
       WAZUH_ENABLED: ${WAZUH_ENABLED:-false}
     volumes:
@@ -122,9 +125,77 @@ services:
       - ./logs/dvwa:/var/log/dvwa:ro
       - ./logs/sar2html:/var/log/sar2html:ro
       - ./logs/vsftpd:/var/log/vsftpd:ro
+      - ./logs/victim:/var/log/victim:ro
     depends_on:
       loki: { condition: service_healthy }
     restart: unless-stopped
+    networks: [honeynet]
+
+  scorer:
+    profiles: [ml]
+    build: &pipeline-build
+      context: .
+      dockerfile: Dockerfile.pipeline
+    image: synthetic-threat-pipeline
+    command: ["uvicorn", "pipeline.api:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["127.0.0.1:8000:8000"]
+    volumes:
+      - ./models:/app/models:ro
+      - ./data:/app/data:ro
+    environment:
+      API_READ_KEY: "${API_READ_KEY:-}"
+      API_WRITE_KEY: "${API_WRITE_KEY:?set in .env}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:8081,http://localhost:5173}"
+    healthcheck:
+      <<: *tcp-check
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+    restart: unless-stopped
+    networks: [honeynet]
+
+  worker:
+    profiles: [ml]
+    build: *pipeline-build
+    image: synthetic-threat-pipeline
+    command: ["python", "-m", "controller.brain"]
+    environment:
+      LOKI_URL: http://loki:3100
+      API_URL: http://scorer:8000
+      API_WRITE_KEY: "${API_WRITE_KEY:?set in .env}"
+    depends_on:
+      scorer: { condition: service_healthy }
+      loki: { condition: service_healthy }
+    restart: unless-stopped
+    networks: [honeynet]
+
+  # Attacks and browses only the honeypots above. NET_ADMIN lets the scheduler give every bot run its
+  # own source address; without that, overlapping runs would corrupt each other's labels.
+  bots:
+    profiles: [bots]
+    build: *pipeline-build
+    image: synthetic-threat-pipeline
+    command: ["python", "-m", "bots.scheduler", "--hours", "${BOT_HOURS:-8}", "--seed", "${BOT_SEED:-42}",
+              "--ip-pool", "172.30.64.0/18", "--labels-dir", "data/labels"]
+    cap_add: [NET_ADMIN]
+    volumes:
+      - ./data/labels:/app/data/labels
+    depends_on:
+      cowrie-ssh: { condition: service_healthy }
+      vsftpd-ftp: { condition: service_healthy }
+      dvwa-web: { condition: service_healthy }
+      victim-app: { condition: service_healthy }
+    stop_grace_period: 30s   # lets running bots write their label rows
+    restart: "no"
+    networks: [honeynet]
+
+  trainer:
+    profiles: [tools]
+    build: *pipeline-build
+    image: synthetic-threat-pipeline
+    command: ["sh", "-c", "python -m pipeline.dataset && python -m pipeline.train"]
+    volumes:
+      - ./logs:/app/logs:ro
+      - ./data:/app/data
+      - ./models:/app/models
     networks: [honeynet]
 
   # ---------- ui ----------
@@ -158,7 +229,12 @@ services:
 
   frontend:
     profiles: [ui]
-    build: ./frontend-simple
+    build:
+      context: ./frontend-simple
+      args:
+        VITE_LOKI_URL: "${VITE_LOKI_URL:-http://localhost:3200}"
+        VITE_API_URL: "${VITE_API_URL:-http://localhost:8000}"
+        VITE_API_READ_KEY: "${VITE_API_READ_KEY:-}"
     ports: ["127.0.0.1:8081:80"]
     depends_on: [loki-proxy]
     networks: [honeynet]
@@ -188,7 +264,7 @@ services:
       context: .
       dockerfile: Dockerfile.manager
     hostname: wazuh.manager
-    ports: ["127.0.0.1:55000:55000", "1514:1514"]
+    ports: ["127.0.0.1:55000:55000", "${HONEYPOT_BIND:-127.0.0.1}:1514:1514"]
     environment:
       INDEXER_URL: https://wazuh.indexer:9200
       INDEXER_PASSWORD: ${WAZUH_INDEXER_PASSWORD:?set in .env}
@@ -221,7 +297,14 @@ services:
     networks: [honeynet]
 
 networks:
-  honeynet: {}
+  honeynet:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+    ipam:
+      config:
+        - subnet: 172.30.0.0/16
+          ip_range: 172.30.0.0/24
 
 volumes:
   loki-data:

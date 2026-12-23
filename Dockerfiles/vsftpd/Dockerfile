@@ -1,43 +1,21 @@
-FROM ubuntu:latest
+FROM ubuntu:24.04
 
-# LABEL maintainer="Your Name <your.email@example.com>"
-LABEL description="Docker image for a FTP interraction honeypot"
-
-ENV DEBIAN_FRONTEND=noninteractive
-
-# Install VSFTPD and other utilities
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends \
-    vsftpd \
-    net-tools \
-    && apt-get clean \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends vsftpd \
     && rm -rf /var/lib/apt/lists/*
 
-# Create a directory for FTP data (e.g., a fake root)
-RUN mkdir -p /var/ftp/pub
+RUN mkdir -p /var/run/vsftpd/empty /var/log/vsftpd \
+    && printf '%s\n' /usr/sbin/nologin >> /etc/shells \
+    && for account in ftpuser:ftpuser123 alice:alice2024 bob:bob-files admin:admin uploader:changeme; do \
+        name="${account%%:*}"; \
+        useradd -m -s /usr/sbin/nologin "$name" || exit 1; \
+        printf '%s\n' "$account" | chpasswd || exit 1; \
+        for file in readme.txt report.txt notes.txt; do \
+            printf 'Sample FTP document: %s\n' "$file" > "/home/$name/$file" || exit 1; \
+            chown "$name:$name" "/home/$name/$file" || exit 1; \
+        done; \
+    done
 
-# Copy a custom vsftpd configuration file
-# This custom config would contain your honeypot-specific settings
-# COPY vsftpd.conf /etc/vsftpd.conf
-
-# Copy fake files/directories if you have them
-# COPY fake_ftp_root/ /var/ftp/pub/
-
-# Add a user for FTP access (or configure vsftpd for anonymous access)
-RUN useradd -m -s /sbin/nologin ftphoney
-RUN echo "ftphoney:password" | chpasswd
-RUN chown -R ftphoney:ftphoney /home/ftphoney
-RUN chmod a-w /home/ftphoney
-
-# Set permissions for the FTP root
-RUN chown -R nobody:nogroup /var/ftp/pub
-
-# Expose the FTP data port (21) and passive ports (if configured in vsftpd.conf)
-EXPOSE 21
-# EXPOSE 20 # For FTP data connections if using active mode
-# If using passive mode, you'd expose a range defined in vsftpd.conf
-# EXPOSE 40000-40005
-
-# Command to run VSFTPD
-# Use -o option to pass configuration directly or ensure vsftpd.conf is used
+COPY vsftpd.conf /etc/vsftpd.conf
+EXPOSE 21 40000-40005
 CMD ["/usr/sbin/vsftpd", "/etc/vsftpd.conf"]

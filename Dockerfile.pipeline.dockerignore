@@ -1,0 +1,11 @@
+*
+!requirements.txt
+!bots/
+!bots/**
+!pipeline/
+!pipeline/**
+!controller/
+!controller/**
+!config.yaml
+**/__pycache__/
+**/*.pyc

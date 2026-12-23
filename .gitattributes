@@ -3,3 +3,9 @@
 Dockerfile* text eol=lf
 *.conf text eol=lf
 *.ps1 text eol=crlf
+# copied or mounted into Linux containers, where a CR would end up in passwords and settings
+Dockerfiles/** text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.cfg text eol=lf
+.env.example text eol=lf

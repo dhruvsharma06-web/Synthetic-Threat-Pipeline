@@ -23,15 +23,12 @@ RUN apt-get update && \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy DVWA source code to the web root
-# shortcut: tracks DVWA master, pin a commit if upstream breaks the build
-ARG DVWA_REF=master
+ARG DVWA_REF=2.5
 RUN git clone --depth 1 --branch ${DVWA_REF} https://github.com/digininja/DVWA.git /var/www/html/dvwa
 
-# Configure Apache for DVWA (e.g., setting DocumentRoot, allowing .htaccess)
-RUN echo "<Directory /var/www/html/dvwa>" >> /etc/apache2/sites-available/000-default.conf && \
-    echo "  AllowOverride All" >> /etc/apache2/sites-available/000-default.conf && \
-    echo "</Directory>" >> /etc/apache2/sites-available/000-default.conf && \
-    a2enmod rewrite
+COPY apache-vhost.conf /etc/apache2/sites-available/000-default.conf
+COPY log-post-body.php /usr/local/lib/php/log-post-body.php
+RUN a2enmod rewrite
 
 # Set appropriate permissions for the DVWA web content
 RUN chown -R www-data:www-data /var/www/html/dvwa/ \

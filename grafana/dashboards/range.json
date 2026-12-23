@@ -1,0 +1,66 @@
+{
+  "uid": "range-telemetry",
+  "title": "Range telemetry",
+  "schemaVersion": 38,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Events per second by job",
+      "type": "timeseries",
+      "datasource": {
+        "type": "loki",
+        "uid": "range-loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "range-loki"
+          },
+          "expr": "sum by (job) (rate({job=~\"cowrie|vsftpd|dvwa|sar2html|victim\"}[1m]))",
+          "queryType": "range",
+          "legendFormat": "{{job}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Latest logs",
+      "type": "logs",
+      "datasource": {
+        "type": "loki",
+        "uid": "range-loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "range-loki"
+          },
+          "expr": "{job=~\"cowrie|vsftpd|dvwa|sar2html|victim\"}",
+          "queryType": "range",
+          "legendFormat": "{{job}}"
+        }
+      ]
+    }
+  ]
+}
