@@ -62,7 +62,7 @@ services:
       MYSQL_PASSWORD: ${DVWA_DB_PASSWORD:?set in .env}
     healthcheck:
       <<: *tcp-check
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysqladmin ping -h localhost -u root"]
     restart: unless-stopped
     networks: [honeynet]
 
