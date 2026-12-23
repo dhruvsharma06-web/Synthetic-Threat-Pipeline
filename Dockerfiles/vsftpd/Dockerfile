@@ -16,6 +16,8 @@ RUN mkdir -p /var/run/vsftpd/empty /var/log/vsftpd \
         done; \
     done
 
+# A failed login waits 2-3 s by default, which would hide the speed of a brute force.
+RUN sed -i '/pam_unix.so/s/$/ nodelay/' /etc/pam.d/common-auth
 COPY vsftpd.conf /etc/vsftpd.conf
 EXPOSE 21 40000-40005
 CMD ["/usr/sbin/vsftpd", "/etc/vsftpd.conf"]

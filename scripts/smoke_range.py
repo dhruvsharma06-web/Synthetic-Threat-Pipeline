@@ -62,6 +62,17 @@ def run_bots(timeout):
         print(f"PASS {name} label matches the honeypot log", flush=True)
 
 
+def check_isolation():
+    """A hacked honeypot must not reach the detector, where it could plant log lines or stop it."""
+    for target in ("loki:3100", "scorer:8000"):
+        curl = ["curl", "-s", "-o", "/dev/null", "-m", "3", f"http://{target}/"]
+        probe = subprocess.run(["docker", "compose", "--profile", "range", "exec", "-T", "victim-app", *curl],
+                               cwd=ROOT, timeout=20, capture_output=True, text=True)
+        if probe.returncode not in (6, 7, 28):  # curl: no such name, refused, timed out
+            raise RuntimeError(f"honeypot isolation: curl {target} ended with {probe.returncode} {probe.stderr}")
+    print("PASS honeypots cannot reach Loki or the scorer", flush=True)
+
+
 def run(deadline):
     host = "127.0.0.1"
     expires = time.monotonic() + deadline
@@ -101,6 +112,7 @@ def run(deadline):
         get(url)
         print(f"PASS {name}", flush=True)
 
+    check_isolation()
     run_bots(max(1, expires - time.monotonic()))
 
     pending_growth = set(FILES)

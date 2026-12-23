@@ -41,7 +41,7 @@ def parse_lines(lines):
                 username=log.get("username"), password_hash=hash_password(log.get("password")),
                 payload=payload,
             ))
-        except (ValueError, KeyError, TypeError, AttributeError):
+        except (ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError):
             continue
     return rows
 

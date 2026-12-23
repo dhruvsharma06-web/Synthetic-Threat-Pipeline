@@ -23,6 +23,8 @@ done
 log_dirs=(logs/cowrie logs/vsftpd logs/dvwa logs/sar2html logs/victim)
 mkdir -p "${log_dirs[@]}" data/labels models
 if [[ "$(uname -s)" == Linux ]]; then
+  # vsftpd would create this readable by root only, and the dataset builder needs it
+  [ -e logs/vsftpd/vsftpd.log ] || touch logs/vsftpd/vsftpd.log
   chmod a+rwx "${log_dirs[@]}"
 fi
 docker compose "${profiles[@]}" up -d --build --wait

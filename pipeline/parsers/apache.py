@@ -8,8 +8,10 @@ from datetime import datetime
 
 from .base import decode_url, event, read_lines, to_utc_iso
 
+# Anchored at the start, where Apache writes the address: the user name after it comes from the client and
+# may hold spaces, so a name like "z 6.6.6.6 - x" must not be able to frame another address.
 _RE = re.compile(
-    r'(?P<ip>\S+)\s+\S+\s+(?P<user>\S+)\s+\[(?P<time>[^\]]+)\]\s+'
+    r'^(?P<ip>\S+) \S+ (?P<user>.*?) \[(?P<time>\d{2}/\w{3}/\d{4}:\d{2}:\d{2}:\d{2} [+-]\d{4})\] '
     r'"(?P<req>(?:[^"\\]|\\.)*)"\s+(?P<status>\d{3}|-)'
 )
 _BODY = re.compile(r'\sbody="(?P<body>(?:[^"\\]|\\.)*)"\s*$')
@@ -25,7 +27,7 @@ def _unescape(s):
 def parse_lines(lines, source="apache"):
     rows = []
     for line in lines:
-        m = _RE.search(line)
+        m = _RE.match(line)
         if not m:
             continue
         try:

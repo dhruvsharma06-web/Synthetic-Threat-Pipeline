@@ -26,6 +26,7 @@ QUERY = '{job=~"' + "|".join(BY_JOB) + '"}'
 PAGE = 5000          # Loki's default maximum per query
 OVERLAP_NS = 10**10  # re-read 10 s, because promtail can deliver one file later than another
 MAX_BATCH = 20_000   # the API's limit
+MAX_AHEAD = 60       # seconds a log line may be dated in the future before it is ignored
 MAX_OUTAGE = 2 * 3600  # seconds of unscored events to hold while the API is down or has no model
 
 
@@ -112,8 +113,11 @@ class Worker:
 
     def add(self, events):
         late = 0
+        newest = self.clock() / 1e9 + MAX_AHEAD
         for e in events:
             ip, t = e["src_ip"], epoch(e["ts"])
+            if t > newest:
+                continue  # forged or broken: its window would stay on top of the dashboard for years
             if t <= self.floor:
                 late += 1
                 continue

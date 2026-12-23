@@ -112,7 +112,7 @@ services:
       <<: *tcp-check
       test: ["CMD", "wget", "-q", "-O-", "http://localhost:3100/ready"]
     restart: unless-stopped
-    networks: [honeynet]
+    networks: [backend]
 
   promtail:
     profiles: [range]
@@ -129,7 +129,7 @@ services:
     depends_on:
       loki: { condition: service_healthy }
     restart: unless-stopped
-    networks: [honeynet]
+    networks: [backend]
 
   scorer:
     profiles: [ml]
@@ -150,7 +150,7 @@ services:
       <<: *tcp-check
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
     restart: unless-stopped
-    networks: [honeynet]
+    networks: [backend]
 
   worker:
     profiles: [ml]
@@ -165,7 +165,7 @@ services:
       scorer: { condition: service_healthy }
       loki: { condition: service_healthy }
     restart: unless-stopped
-    networks: [honeynet]
+    networks: [backend]
 
   # Attacks and browses only the honeypots above. NET_ADMIN lets the scheduler give every bot run its
   # own source address; without that, overlapping runs would corrupt each other's labels.
@@ -196,7 +196,7 @@ services:
       - ./logs:/app/logs:ro
       - ./data:/app/data
       - ./models:/app/models
-    networks: [honeynet]
+    networks: [backend]
 
   # ---------- ui ----------
   loki-proxy:
@@ -207,7 +207,7 @@ services:
       - ./nginx/loki.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       loki: { condition: service_healthy }
-    networks: [honeynet]
+    networks: [backend]
 
   grafana:
     profiles: [ui]
@@ -225,7 +225,7 @@ services:
     depends_on:
       loki: { condition: service_healthy }
     restart: unless-stopped
-    networks: [honeynet]
+    networks: [backend]
 
   frontend:
     profiles: [ui]
@@ -237,7 +237,7 @@ services:
         VITE_API_READ_KEY: "${VITE_API_READ_KEY:-}"
     ports: ["127.0.0.1:8081:80"]
     depends_on: [loki-proxy]
-    networks: [honeynet]
+    networks: [backend]
 
   # ---------- soc ----------
   wazuh.indexer:
@@ -256,7 +256,7 @@ services:
       start_period: 60s
       test: ["CMD-SHELL", "curl -sk https://localhost:9200 -o /dev/null"]
     restart: unless-stopped
-    networks: [honeynet]
+    networks: [backend]
 
   wazuh.manager:
     profiles: [soc]
@@ -264,7 +264,7 @@ services:
       context: .
       dockerfile: Dockerfile.manager
     hostname: wazuh.manager
-    ports: ["127.0.0.1:55000:55000", "${HONEYPOT_BIND:-127.0.0.1}:1514:1514"]
+    ports: ["127.0.0.1:55000:55000", "127.0.0.1:1514:1514"]
     environment:
       INDEXER_URL: https://wazuh.indexer:9200
       INDEXER_PASSWORD: ${WAZUH_INDEXER_PASSWORD:?set in .env}
@@ -279,7 +279,7 @@ services:
       start_period: 60s
       test: ["CMD-SHELL", "/var/ossec/bin/wazuh-control status | grep -q 'wazuh-analysisd is running'"]
     restart: unless-stopped
-    networks: [honeynet]
+    networks: [honeynet, backend]
 
   wazuh.dashboard:
     profiles: [soc]
@@ -294,9 +294,12 @@ services:
     depends_on:
       wazuh.manager: { condition: service_healthy }
     restart: unless-stopped
-    networks: [honeynet]
+    networks: [backend]
 
 networks:
+  # The detector is on its own network: a hacked honeypot must not reach Loki or the scorer, where it could
+  # plant log lines or stop them. Promtail reads the honeypots' log files, so it needs no way in either.
+  backend:
   honeynet:
     driver: bridge
     driver_opts:

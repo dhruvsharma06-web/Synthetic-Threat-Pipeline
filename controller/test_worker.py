@@ -274,3 +274,12 @@ def test_one_bad_ip_does_not_block_the_others(live, status, still_pending):
         worker.tick()
     assert set(worker.pending) == still_pending
     assert session.posts[-1]["events"][0]["src_ip"] == "192.0.2.1"
+
+
+def test_line_dated_in_the_future_is_ignored(live):
+    session, worker = live
+    session.push("192.0.2.9", timestamp=session.now + timedelta(days=365))
+    session.push("192.0.2.1")
+    session.advance(1)
+    worker.tick()
+    assert {e["src_ip"] for p in session.posts for e in p["events"]} == {"192.0.2.1"}
