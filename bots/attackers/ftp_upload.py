@@ -1,25 +1,24 @@
-"""FTP upload against vsftpd: log in with a seeded credential and STOR a tiny in-memory file."""
-import ftplib
+"""FTP upload against vsftpd: log in with a weak account and STOR a tiny harmless in-memory file."""
 import io
 import string
 
+from bots.common import FTP_WEAK_ACCOUNTS, ftp_session
+
 ATTACK_TYPE = "ftp_upload"
 DEFAULT_RATE = 0.5
+TARGET_KEYS = ("ftp",)
+EVENTS_PER_ACTION = 2.0  # login + upload
 
-USERS = ["ftp", "anonymous", "admin", "test", "user", "uploader", "guest"]
-PASSWORDS = ["ftp", "password", "admin", "123456", "anonymous", "changeme", "welcome1", "secret"]
+NAMES = ["shell.php", "cmd.php", "test.php", "update.sh", "x.sh", "payload.bin", "index.html",
+         "backup.zip", "data.csv", ".hidden"]
+# Inert test content: nothing here does anything if executed.
+CONTENTS = [b"test\n", b"<?php echo 'test'; ?>\n", b"#!/bin/sh\necho test\n", b"<h1>test</h1>\n"]
 
 
 def step(ctx):
-    host, port = ctx.targets["ftp"]
-    ftp = ftplib.FTP()
-    try:
-        ftp.connect(host, port, timeout=ctx.timeout)
-        ftp.login(ctx.rng.choice(USERS), ctx.rng.choice(PASSWORDS))
-        name = "".join(ctx.rng.choice(string.ascii_lowercase) for _ in range(8)) + ".txt"
-        ftp.storbinary(f"STOR {name}", io.BytesIO(b"test\n"))
-    finally:
-        try:
-            ftp.quit()
-        except Exception:
-            ftp.close()
+    rng = ctx.rng
+    stem = "".join(rng.choice(string.ascii_lowercase) for _ in range(rng.randint(4, 10)))
+    name = rng.choice(NAMES) if rng.random() < 0.5 else stem + rng.choice([".txt", ".php", ".sh", ""])
+    with ftp_session(ctx) as ftp:
+        ftp.login(*rng.choice(FTP_WEAK_ACCOUNTS))
+        ftp.storbinary(f"STOR {name}", io.BytesIO(rng.choice(CONTENTS)))

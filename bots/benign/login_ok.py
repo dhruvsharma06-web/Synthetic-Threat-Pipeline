@@ -1,20 +1,17 @@
-"""Normal user: one successful SSH login to Cowrie with valid-looking credentials, then close."""
-import paramiko
+"""Normal user: one successful SSH login to Cowrie, sometimes running an everyday command."""
+from bots.common import SSH_ACCOUNTS, ssh_exec, ssh_session
 
 ATTACK_TYPE = None
 DEFAULT_RATE = 0.3
+TARGET_KEYS = ("ssh",)
+EVENTS_PER_ACTION = 1.5  # login, plus a command half the time
 
-ACCOUNTS = [("ubuntu", "ubuntu"), ("admin", "admin"), ("pi", "raspberry"), ("user", "user123")]
+# Several of these are also what an intruder types first; the command alone must not give the class away.
+COMMANDS = ["ls", "ls -la", "pwd", "df -h", "uptime", "whoami", "id", "uname -a", "free -m", "ps aux",
+            "hostname", "w", "cat /etc/hostname"]
 
 
 def step(ctx):
-    host, port = ctx.targets["ssh"]
-    username, password = ctx.rng.choice(ACCOUNTS)
-    client = paramiko.SSHClient()
-    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-    try:
-        client.connect(host, port=port, username=username, password=password,
-                       timeout=ctx.timeout, allow_agent=False, look_for_keys=False,
-                       banner_timeout=ctx.timeout)
-    finally:
-        client.close()
+    with ssh_session(ctx, *ctx.rng.choice(SSH_ACCOUNTS)) as client:
+        if ctx.rng.random() < 0.5:
+            ssh_exec(ctx, client, ctx.rng.choice(COMMANDS))

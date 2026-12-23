@@ -1,20 +1,39 @@
-"""Normal user: one ordinary browser-style GET to a benign page on the DVWA or victim web app."""
-import requests
+"""Normal user: one ordinary browser action on the DVWA or victim web app."""
+from bots.common import BROWSER_AGENTS, VICTIM_ACCOUNTS, http
 
 ATTACK_TYPE = None
 DEFAULT_RATE = 0.4
+TARGET_KEYS = ("dvwa", "victim")
+EVENTS_PER_ACTION = 1.0
 
-PAGES = ["/", "/index.php", "/login.php"]
-USER_AGENTS = [
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/124.0.0.0 Safari/537.36",
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_4) AppleWebKit/605.1.15 (KHTML, like Gecko) "
-    "Version/17.4 Safari/605.1.15",
-    "Mozilla/5.0 (X11; Linux x86_64; rv:125.0) Gecko/20100101 Firefox/125.0",
-]
+NAMES = ["Maria", "John", "Priya", "Chen", "Ahmed", "O'Brien", "Anna Smith"]
+DVWA_PAGES = ["/", "/index.php", "/login.php", "/about.php", "/instructions.php",
+              "/vulnerabilities/sqli/", "/vulnerabilities/xss_r/", "/vulnerabilities/fi/?page=include.php",
+              "/vulnerabilities/exec/", "/vulnerabilities/brute/"]
+VICTIM_PAGES = ["/", "/login"]
+TYPOS = {"dvwa": ["/indx.php", "/logn.php", "/abuot.php", "/favicon.ico"], "victim": ["/logn", "/favicon.ico"]}
 
 
 def step(ctx):
-    base = ctx.targets[ctx.rng.choice(["dvwa", "victim"])]
-    headers = {"User-Agent": ctx.rng.choice(USER_AGENTS), "Accept": "text/html,*/*;q=0.8"}
-    requests.get(base + ctx.rng.choice(PAGES), headers=headers, timeout=ctx.timeout)
+    rng = ctx.rng
+    target = rng.choice(["dvwa", "victim"])
+    base = ctx.targets[target]
+
+    def send(method, path, **kwargs):
+        http(ctx, method, base + path, agents=BROWSER_AGENTS, **kwargs)
+
+    if rng.random() < 0.05:
+        return send("GET", rng.choice(TYPOS[target]))
+    if target == "victim":
+        if rng.random() < 0.2:
+            user, password = rng.choice(VICTIM_ACCOUNTS)
+            return send("POST", "/login", data={"username": user, "password": password})
+        return send("GET", rng.choice(VICTIM_PAGES))
+    page = rng.choice(DVWA_PAGES)
+    if page.endswith("/sqli/"):
+        return send("GET", page, params={"id": str(rng.randint(1, 5)), "Submit": "Submit"})
+    if page.endswith("/xss_r/"):
+        return send("GET", page, params={"name": rng.choice(NAMES)})
+    if page.endswith("/exec/") and rng.random() < 0.5:
+        return send("POST", page, data={"ip": f"192.168.1.{rng.randint(1, 254)}", "Submit": "Submit"})
+    return send("GET", page)
