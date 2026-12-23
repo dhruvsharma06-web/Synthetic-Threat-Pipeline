@@ -1,6 +1,6 @@
 # Data card
 
-The current generated data card (`data/data_card.json`, not in git) records 181 parsed events, zero labelled. All 181 came from `logs/cowrie` and one private IP, `172.18.0.1`, the Docker gateway. These are lab traffic, with no evidence of outside attackers.
+A fresh clone has no generated data card or Cowrie logs. An earlier data card generated locally recorded 181 parsed events, zero labelled. All 181 came from `logs/cowrie` and one private IP, `172.18.0.1`, the Docker gateway. These are lab traffic, with no evidence of outside attackers.
 
 The builder reads Cowrie SSH logs, vsftpd logs, Apache access logs from DVWA and sar2html, and victim-app logs under `logs/`. The [interface contract](CONTRACT.md) defines the event schema, log formats and label CSV fields.
 
@@ -8,7 +8,7 @@ Run CSVs in `data/labels/` supply ground truth. The join uses source IP and run 
 
 Optional CIC-IDS2017 and UNSW-NB15 adapters use labels supplied with those datasets. Their flow records have fewer fields than lab events and may differ substantially from lab traffic. Public rows are excluded from the evaluation set. See [public dataset inputs](PUBLIC_DATASETS.md).
 
-To regenerate from the repo root after installing the Python dependencies:
+Collect traffic first. To regenerate the card, run this from the repo root after installing the Python dependencies in a virtual environment.
 
 ```sh
 python -m pipeline.dataset

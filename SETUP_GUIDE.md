@@ -1,14 +1,14 @@
 # Setup guide
 
-Run commands from the repo root. Use Docker with the Compose plugin and a version that supports `up --wait`. The first build needs access to image and package registries. Use an isolated demo host or VM.
+Run commands from the repo root. Use Docker with Compose v2 that supports `up --wait`. Install Python 3.11 for the smoke test. Keep host ports 21, 80, 2222, 3000, 3100, 3200, 5000, 8000, 8080, 8081 and 40000-40005 free. With SOC, also free ports 443, 1514 and 55000. The first build needs access to image and package registries. Use an isolated demo host or VM.
 
 ## Windows
 
-Start Docker Desktop in Linux container mode. In PowerShell, copy the example environment, edit the passwords described below and start the stack.
+Start Docker Desktop in Linux container mode. In PowerShell, copy the example environment, edit the passwords described below and start the stack. The command below bypasses the execution policy for this PowerShell process.
 
 ```powershell
 Copy-Item .env.example .env
-.\Start-SOC.ps1
+powershell -ExecutionPolicy Bypass -File .\Start-SOC.ps1
 ```
 
 ## Linux
@@ -17,18 +17,38 @@ Start Docker and make sure your account can run Compose. Copy the example enviro
 
 ```sh
 cp .env.example .env
-chmod +x start.sh
 ./start.sh
 ```
 
 Both launchers create the log, label and model directories and start `range`, `ml` and `ui`. Linux startup makes the log directories writable by the containers. The optional `--soc` and `-Soc` switches add Wazuh. The `--bots` and `-Bots` switches also start labelled traffic.
 
+## Smoke test
+
 Check the running range from the host. The script probes every service, runs one short attack bot and one short normal bot, and checks that their traffic reaches the logs and Loki with the right addresses.
 
+On Debian or Ubuntu, install `python3-venv`. Make sure `python3` runs Python 3.11 before creating the environment.
+
 ```sh
-pip install requests
+python3 -m venv .venv && . .venv/bin/activate
+python -m pip install requests
 python scripts/smoke_range.py
 ```
+
+On Windows, use PowerShell.
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python -m pip install requests
+.\.venv\Scripts\python scripts/smoke_range.py
+```
+
+## Optional SOC
+
+Set `WAZUH_ENABLED=true` in `.env`. On the Linux Docker host, run `sudo sysctl -w vm.max_map_count=262144` if the current value is lower. Start with `./start.sh --soc` on Linux or `powershell -ExecutionPolicy Bypass -File .\Start-SOC.ps1 -Soc` on Windows. Allow about 8 GB of RAM for Wazuh. Open the Wazuh dashboard at https://localhost. The Wazuh profile has not been tested.
+
+## Stop
+
+Run `docker compose --profile "*" down` from the repo root. Add `-v` to also delete Compose volumes and their data. Log, dataset and model files in the repo stay on disk. Services with a restart policy come back after a reboot when Docker starts, unless you stop them.
 
 ## Cloud VM
 
@@ -77,8 +97,13 @@ The overnight run has yet to take place. The dry-run plan estimates about 133,00
 Start the range with bots and leave it running for `BOT_HOURS` hours. Keep the computer awake.
 
 ```sh
-./start.sh --bots            # Windows: .\Start-SOC.ps1 -Bots
-docker compose --profile bots logs -f bots
+./start.sh --bots
+```
+
+On Windows, run `powershell -ExecutionPolicy Bypass -File .\Start-SOC.ps1 -Bots`. Follow the bot logs on either platform.
+
+```sh
+docker compose --profile range --profile bots logs -f bots
 ```
 
 The bots only target services inside the lab network. Each run writes its label rows to `data/labels/`. When the `bots` container has exited, build the dataset and train:
@@ -87,7 +112,7 @@ The bots only target services inside the lab network. Each run writes its label 
 docker compose --profile tools run --rm trainer
 ```
 
-The trainer runs the dataset builder and then training. Inspect `data/data_card.json` and `models/model_card.json`. The scorer reloads the bundle when it changes.
+The trainer runs the dataset builder and then training. On Linux, files it writes can be owned by root. Inspect `data/data_card.json` and `models/model_card.json`. The scorer reloads the bundle when it changes.
 
 ## API keys
 
@@ -97,14 +122,14 @@ Send keys in `X-API-Key`. A configured read key protects `/model`, `/data-card`,
 
 Use `frontend-simple` as the project root and the `npm run build` script with Vite's `dist` output. Configure the three `VITE_*` connection settings shown above and rebuild. The read key is public by design because it ships in browser JavaScript. Keep the write key on the server.
 
-Include the exact Vercel origin, with scheme, in API `CORS_ORIGINS`. An HTTPS page cannot call an HTTP API. The API needs TLS, and the Loki endpoint needs HTTPS if the browser uses it. The repo supplies neither public TLS termination nor a private browser access gateway. Keep the VM restrictions above by providing private access to those HTTPS endpoints. The bundled Loki proxy accepts the local dashboard addresses only. Add your Vercel origin to the list in [nginx/loki.conf](nginx/loki.conf). It does not authenticate readers. Give viewers access only to logs they may read.
+Include the exact Vercel origin, with scheme, in API `CORS_ORIGINS`. An HTTPS page cannot call an HTTP API. The API needs TLS, and the Loki endpoint needs HTTPS if the browser uses it. The repo supplies neither public TLS termination nor a private browser access gateway. Keep the VM restrictions above by providing private access to those HTTPS endpoints. The bundled Loki proxy accepts the local dashboard addresses only. Add your Vercel origin to the list in [nginx/loki.conf](nginx/loki.conf). After editing `nginx/loki.conf`, run `docker compose --profile range --profile ui restart loki-proxy`. Rerun the start script after changing `CORS_ORIGINS`. The proxy does not authenticate readers. Give viewers access only to logs they may read.
 
 ## Demo-video checklist
 
 - Start before recording and wait for images and services.
 - Show the dashboard and API health, then make a normal request to the lab app.
 - Look for the request in logs and show the dashboard's actual state, including missing data if applicable.
-- Show the shipped data and model cards. State that the Docker range, overnight bot run and under-2-seconds target have yet to be verified in this round. CI uses made-up traffic and checks wiring only. No real detection scores exist. The Wazuh profile has not been tested.
+- Show the generated data and model cards if you have trained. A fresh clone has no generated cards, model bundle or Cowrie logs. State that the Docker range, overnight bot run and under-2-seconds target have yet to be verified in this round. CI uses made-up traffic and checks wiring only. No real detection scores exist. The Wazuh profile has not been tested.
 
 ## Troubleshooting
 

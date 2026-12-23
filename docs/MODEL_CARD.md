@@ -1,6 +1,6 @@
 # Model card
 
-The current generated model card (`models/model_card.json`, not in git) records an unsupervised IsolationForest trained without labels. Its anomaly score has no measured relationship to the probability of an attack. No attack-type model or real detection scores exist for the shipped bundle.
+A fresh clone has no model bundle or generated model card. An earlier model card generated locally recorded an unsupervised IsolationForest trained without labels. Its anomaly score has no measured relationship to the probability of an attack. No attack-type model or real detection scores exist for that training run.
 
 ## Stages and features
 
@@ -13,9 +13,9 @@ Features are computed per source IP in fixed 1-, 5- and 15-minute windows. They 
 
 Supervised training needs both classes, at least ten labelled windows and usable rows on both sides of the time split. The holdout aims for the newest 30% by window end. Windows crossing the cutoff are dropped from the holdout. The splitter prefers unseen source IPs when that retains at least half of the eligible later rows. Otherwise it allows recurring IPs and reports the split as non-disjoint. Optional public rows enter training only.
 
-Models train on finished windows and on the same windows while they were filling. The threshold is chosen on both. The headline scores and targets count finished windows only. `partial_windows` in the card reports the shipped model on unfinished ones, which is closer to what the first live alert is based on.
+Models train on finished windows and on the same windows while they were filling. The threshold is chosen on both. The headline scores and targets count finished windows only. `partial_windows` in the card reports the trained model on unfinished ones, which is closer to what the first live alert is based on.
 
-Up to five expanding time folds on the older period provide out-of-fold predictions. Candidates are selected by validation F1. Threshold selection seeks the best validation F1 with a false-positive rate of at most 2%. If no threshold qualifies, the model flags nothing. With no usable folds the code uses the first candidate and a threshold of 0.5. Holdout scores compare the selected settings and baselines without using holdout results to select the shipped classifier.
+Up to five expanding time folds on the older period provide out-of-fold predictions. Candidates are selected by validation F1. Threshold selection seeks the best validation F1 with a false-positive rate of at most 2%. If no threshold qualifies, the model flags nothing. With no usable folds the code uses the first candidate and a threshold of 0.5. Holdout scores compare the selected settings and baselines without using holdout results to select the final classifier.
 
 ## Targets
 
@@ -34,7 +34,7 @@ Lab detection scores, when available, will measure separation on the collected s
 
 ## Regenerate
 
-From the repo root with the Python dependencies installed, run:
+Collect traffic first. From the repo root, run these commands after installing the Python dependencies in a virtual environment.
 
 ```sh
 python -m pipeline.dataset

@@ -4,18 +4,18 @@ A Docker lab that collects honeypot logs, builds features from them and scores r
 
 ## Quick start
 
-From the repo root, with Docker and Compose running, copy .env.example to .env and replace every `change-me`. On Linux run `chmod +x start.sh` once, then `./start.sh`. On Windows PowerShell run `.\Start-SOC.ps1`. Both start the range, ML worker and UI. The optional Wazuh profile is selected with `--soc` or `-Soc`. Add `--bots` or `-Bots` to start labelled traffic for `BOT_HOURS` hours. Check a running range with `python scripts/smoke_range.py` (needs `pip install requests`).
+From the repo root, with Docker running and Compose v2 installed, copy .env.example to .env and replace every `change-me`. On Linux run `./start.sh`. On Windows PowerShell run `powershell -ExecutionPolicy Bypass -File .\Start-SOC.ps1`. Both start the range, ML worker and UI. The optional Wazuh profile is selected with `--soc` or `-Soc`. Add `--bots` or `-Bots` to start labelled traffic for `BOT_HOURS` hours. Use Python 3.11 for the [smoke test](SETUP_GUIDE.md#smoke-test).
 
 ## Three-minute demo
 
 A fresh clone has no model, so the dashboard shows no alerts yet. Training without labelled traffic gives a detector that flags unusual activity but cannot name an attack type. Collect and train first ([overnight steps](SETUP_GUIDE.md#overnight-data-and-training)), and build the images before recording.
 
-1. Run `./start.sh` or `.\Start-SOC.ps1` and open the [dashboard](http://localhost:8081).
+1. Run `./start.sh` or `powershell -ExecutionPolicy Bypass -File .\Start-SOC.ps1` and open the [dashboard](http://localhost:8081).
 2. Send normal traffic, then an attack:
 
    ```sh
-   docker compose --profile range --profile bots run --rm bots python -m bots benign.browse --bot-id demo-normal
-   docker compose --profile range --profile bots run --rm bots python -m bots attackers.ssh_brute --bot-id demo-ssh
+   docker compose --profile range --profile bots run --rm bots sh -c "ip addr add 172.30.127.10/32 dev eth0 && python -m bots benign.browse --bot-id demo-normal --src-ip 172.30.127.10"
+   docker compose --profile range --profile bots run --rm bots sh -c "ip addr add 172.30.127.11/32 dev eth0 && python -m bots attackers.ssh_brute --bot-id demo-ssh --src-ip 172.30.127.11"
    ```
 
    Other attacks are `attackers.ftp_brute`, `attackers.sqli`, `attackers.dirscan` and `attackers.cmdi`.
@@ -24,15 +24,22 @@ A fresh clone has no model, so the dashboard shows no alerts yet. Training witho
 
 ## Build, train and serve
 
-From the repo root with Python 3.11 and the dependencies in requirements.txt installed:
+First [collect traffic](SETUP_GUIDE.md#overnight-data-and-training). The recommended build and train command is `docker compose --profile tools run --rm trainer`. On Linux, files written by the container can be owned by root.
+
+For local training, use Python 3.11 in a [virtual environment](SETUP_GUIDE.md#smoke-test). Run the commands below from the repo root. On Windows, use `.\.venv\Scripts\python` in place of `python`.
 
 ```sh
+python -m pip install -r requirements.txt
 python -m pipeline.dataset
 python -m pipeline.train
 python -m uvicorn pipeline.api:app --host 127.0.0.1 --port 8000
 ```
 
 Use the last command for standalone serving when Compose does not already own port 8000.
+
+## Stop
+
+Run `docker compose --profile "*" down` from the repo root. Add `-v` to also delete Compose volumes and their data. Log, dataset and model files in the repo stay on disk. Services with a restart policy come back after a reboot when Docker starts, unless you stop them.
 
 ## Security and status
 
