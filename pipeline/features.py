@@ -29,9 +29,9 @@ FEATURES = [
     # payload (mean per event)
     "payload_len_mean", "payload_special", "payload_sql_kw", "payload_traversal", "payload_shell_meta",
     "payload_encoded",
-    # breadth
-    "distinct_services", "distinct_ports",
 ]
+# No count of services or ports, though the PRD lists them: every attack bot hits one service and normal
+# bots hit several, so a model learns "several = normal" and an attacker could hide by attacking more.
 SQL_KW = re.compile(r"\b(?:select|union|or|and|drop|insert|sleep|benchmark)\b|--|#", re.I)
 SHELL_META = re.compile(r"[;&|`$><]")
 SPECIAL = re.compile(r"[^\w\s]|_")
@@ -98,8 +98,6 @@ def _window_row(items, seconds):
         "iat_std": std,
         "burstiness": std / mean if mean else 0.0,
         "payload_len_mean": sum(map(len, payloads)) / n,
-        "distinct_services": _distinct(rows, "service"),
-        "distinct_ports": _distinct(rows, "dst_port"),
     }
     for k, col in enumerate(_PAYLOAD_COLS):
         out[col] = sum(i[2][k] for i in items) / n

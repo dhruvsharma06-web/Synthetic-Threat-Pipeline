@@ -63,14 +63,15 @@ def predict_types(model, X, services):
     """[(attack_type, confidence)] per row, limited to attacks possible on the services in that window.
 
     The features don't say which service was hit, and two failed SSH logins look just like two failed
-    FTP logins, but the log does say. (None, None) if the model knows no attack on that service."""
+    FTP logins, but the log does say. The confidence is
+    the model's own probability, so it stays low when the real type is one it never learned.
+    (None, None) if the model knows no attack on that service."""
     p = model.predict_proba(X)
     allowed = np.array([[_service_of(t) in s.split(",") for t in model.classes_] for s in services])
     p = np.where(allowed, p, 0.0)
-    total = p.sum(axis=1)
     best = p.argmax(axis=1)
-    return [(str(model.classes_[k]), round(float(row[k] / t), 4)) if t > 0 else (None, None)
-            for row, k, t in zip(p, best, total, strict=True)]
+    return [(str(model.classes_[k]), round(float(row[k]), 4)) if row[k] > 0 else (None, None)
+            for row, k in zip(p, best, strict=True)]
 
 
 def score_events(events, model_dir=None, since=None):

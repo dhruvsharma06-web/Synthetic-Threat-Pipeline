@@ -71,13 +71,22 @@ function Card({ card }) {
       <section className="panel">
         <h2>Targets</h2>
         <Targets targets={card.targets} />
+        {card.split && (
+          <Facts value={{
+            "attack runs tested": num(card.split.test_attack_runs),
+            "normal runs tested": num(card.split.test_normal_runs),
+            "test runs unseen in training": card.split.run_disjoint ?? null,
+          }} />
+        )}
       </section>
 
       <section className="panel">
         <h2>Attack-type model</h2>
         {!typeModel ? <p className="note">Not measured.</p> : (
           <>
-            <Facts value={{ status: text(typeModel.status), "macro F1": num(typeModel.macro_f1) }} />
+            <Facts value={{ status: text(typeModel.status), "macro F1": num(typeModel.macro_f1),
+              "never learned": typeModel.untrained_types?.join(", ") || "none",
+              "never tested": typeModel.untested_types?.join(", ") || "none" }} />
             <PerClass title="Attack types" perClass={typeModel.per_class} />
             <Confusion title="Attack types" matrix={typeModel.confusion} labels={typeModel.labels} />
           </>

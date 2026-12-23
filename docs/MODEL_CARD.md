@@ -7,7 +7,7 @@ A fresh clone has no model bundle or generated model card. An earlier model card
 1. The first stage flags a source-IP window. With sufficient labels, training compares logistic regression, random forest and LightGBM. A rule baseline and a three-feature random forest provide reference scores.
 2. A separate balanced random forest can classify flagged windows by attack type. It only considers types that are possible on the services seen in the window, so an SSH window is never called an FTP attack. Training needs at least two types with at least ten training windows each. Its evaluation uses labelled attack windows and includes test types the model never learned in the macro average. That score evaluates the type stage on its own. The macro F1 target uses the end-to-end score instead, where a missed attack counts against its type and a false alarm counts against the type it was given.
 
-Features are computed per source IP in fixed 1-, 5- and 15-minute windows. They describe event rate and count, distinct credentials, URLs and payloads, login outcomes, HTTP errors, timing and burstiness, payload length and token counts, and service and port diversity. IP, timestamps and label fields do not enter the model as input features.
+Features are computed per source IP in fixed 1-, 5- and 15-minute windows. They describe event rate and count, distinct credentials, URLs and payloads, login outcomes, HTTP errors, timing and burstiness, and payload length and token counts. The number of services and ports is left out on purpose: attack bots hit one service and normal bots hit several, so a model would learn to trust anyone who attacks more. IP, timestamps and label fields do not enter the model as input features.
 
 ## Split and selection
 

@@ -192,3 +192,21 @@ def test_trains_when_finished_training_windows_hold_one_class(tmp_path):
     table = pd.concat([table[~early | (table["label"] == 1)], partial[early]])
     table.to_parquet(tmp_path / "features.parquet", index=False)
     assert train.build(tmp_path, tmp_path / "m")["status"] == "trained"
+
+
+def test_type_confidence_is_not_inflated_when_the_real_type_was_never_learned():
+    class OnlyPostlogin:
+        classes_ = np.array(["dirscan", "ssh_postlogin"])
+
+        def predict_proba(self, X):
+            return np.array([[0.6, 0.4]])
+
+    assert scorer.predict_types(OnlyPostlogin(), pd.DataFrame([{}]), ["ssh"]) == [("ssh_postlogin", 0.4)]
+
+
+def test_type_target_is_not_met_while_types_are_untested(trained):
+    _, _, card = trained
+    assert "distinct_services" not in card["features"]  # attack bots hit one service: it gives the label away
+    assert card["split"]["test_attack_runs"] > 0
+    if card["attack_type_model"].get("untested_types"):
+        assert card["targets"]["attack_type_macro_f1"]["met"] is not True

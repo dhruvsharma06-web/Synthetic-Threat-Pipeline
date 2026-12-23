@@ -45,6 +45,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from pipeline import scorer
+from pipeline.dataset import ATTACK_TYPES
 from pipeline.features import FEATURES, META, WINDOWS
 from pipeline.parsers import base
 
@@ -54,7 +55,7 @@ SEED = 42
 TEST_FRAC = 0.3      # newest 30% of windows
 CV_FOLDS = 5
 MIN_LABELLED = 10
-MIN_TYPE_ROWS = 10   # training windows an attack type needs before the type model learns it
+MIN_TYPE_ROWS = 5    # training windows an attack type needs before the type model learns it
 MAX_FPR = 0.02       # PRD target; also the ceiling when choosing the alert threshold
 TARGETS = {
     "attack_recall": (">=", 0.95),
@@ -249,7 +250,8 @@ def _type_model(tr, te, cols):
     model = RandomForestClassifier(n_estimators=200, class_weight="balanced", random_state=SEED, n_jobs=-1)
     model.fit(tr[cols], tr["attack_type"])
     info = {"status": "trained", "labels": known, "macro_f1": None, "per_class": {}, "confusion": None,
-            "untrained_types": sorted(set(counts.index) - set(known))}
+            "untrained_types": sorted(set(counts.index) - set(known)),
+            "untested_types": sorted(set(ATTACK_TYPES) - set(te["attack_type"]))}
     if len(te):
         # every type counts in the average, including ones the model never learned
         pred = _type_names(model, te[cols], te["services"])
@@ -463,6 +465,9 @@ def build(data_dir=None, model_dir=None, with_public=False):
                   "train_rows": int(done.sum()), "test_rows": int(len(te)),
                   "partial_train_rows": int((~done).sum()), "partial_test_rows": int(len(filling)),
                   "run_disjoint": bool(tr.attrs["run_disjoint"]),
+                  # One run fills many overlapping windows, so these say how much evidence the scores rest on.
+                  "test_attack_runs": int(te.loc[te["label"] == 1, "src_ip"].nunique()),
+                  "test_normal_runs": int(te.loc[te["label"] == 0, "src_ip"].nunique()),
                   "train_until": tr["window_end"].max(), "test_until": te["window_end"].max()},
         "results": results,
         "partial_windows": early,  # the shipped model on the test windows while they were filling
@@ -478,6 +483,9 @@ def build(data_dir=None, model_dir=None, with_public=False):
                          "until the features have been checked.") if (score["f1"] or 0) >= 0.995 else None,
         "note": "Scores come from bot traffic in the lab, not from real attackers.",
     })
+    macro = card["targets"]["attack_type_macro_f1"]
+    if macro["met"] and type_info.get("untested_types"):
+        macro["met"] = None  # good on the types that were tested, unknown for the rest
     return _save(model_dir, {**bundle, "model": _serial(model), "kind": best, "threshold": threshold,
                              "type_model": _serial(type_model)}, card)
 
