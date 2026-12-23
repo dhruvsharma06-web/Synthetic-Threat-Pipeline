@@ -1,5 +1,7 @@
 // Per IP: the scored window covering its most recent data; an attack wins a tie
-// (the 1/5/15 min windows can all end on the same event). No entry means "not scored".
+// (the 1/5/15 min windows can all end on the same event).
+export const NO_RECENT_SCORE = "No recent score";
+
 export function verdicts(...lists) {
   const newest = new Map();
   const key = (a) => [Date.parse(a.last_event || a.window_end) || 0, a.prediction === 1 ? 1 : 0, Date.parse(a.scored_at) || 0];

@@ -4,7 +4,7 @@ import "leaflet/dist/leaflet.css";
 import Verdict from "./components/Verdict";
 import { pct } from "./format";
 import { locate } from "./geo";
-import { verdictOf } from "./verdicts";
+import { NO_RECENT_SCORE, verdictOf } from "./verdicts";
 
 const MAX_MARKERS = 100;
 // Colour, size and outline all differ, so colour is not the only signal.
@@ -59,7 +59,7 @@ export default function WorldMap({ ips, verdicts }) {
       <p className="legend">
         <span className="dot dot-attack" /> Attack (large, solid)
         <span className="dot dot-normal" /> Normal (small)
-        <span className="dot dot-unscored" /> Not scored (dashed)
+        <span className="dot dot-unscored" /> {NO_RECENT_SCORE} (dashed)
       </p>
     </section>
   );

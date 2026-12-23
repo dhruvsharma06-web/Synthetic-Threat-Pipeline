@@ -30,17 +30,21 @@ function History({ ip }) {
   const history = usePoll(async (signal) => {
     const entries = await lokiEntries(`${ALL_JOBS} |= "${ip}"`, LOOKBACK_MINUTES, signal, HISTORY_LIMIT);
     // |= is a substring match (.7 also hits .70), so keep exact matches only.
-    return entries.map(parseEntry).filter((e) => e.ip === ip);
+    return {
+      events: entries.map(parseEntry).filter((e) => e.ip === ip),
+      capped: entries.length >= HISTORY_LIMIT,
+    };
   }, REFRESH_MS);
-  const events = history.data ?? [];
+  const { events = [], capped } = history.data ?? {};
   return (
     <>
       <StateNote state={history.state} what="log (Loki)" hasData={!!history.data}
-        empty={history.data?.length === 0 ? "No events from this IP in the last 24 hours." : null} />
+        empty={history.data && events.length === 0 && !capped ? "No events from this IP in the last 24 hours." : null} />
+      {capped && <p className="note">Latest matches only; older events not loaded</p>}
       {events.length > 0 && (
         <>
           <p className="muted">
-            {num(events.length)} events in 24 h, {lokiDate(events.at(-1).ts).toLocaleString()} to{" "}
+            {num(events.length)} {capped ? "events loaded" : "events in 24 h"}, {lokiDate(events.at(-1).ts).toLocaleString()} to{" "}
             {lokiDate(events[0].ts).toLocaleString()}
           </p>
           <Tags title="Usernames" values={unique(events.map((e) => e.username))} />
@@ -74,7 +78,7 @@ function ModelAlerts({ ip }) {
       <h3>Model alerts</h3>
       <StateNote state={result.state} what="scoring" hasData={!!result.data}
         empty={result.data?.length === 0 ? "The model has not flagged this IP recently." : null} />
-      <AlertList alerts={result.data ?? []} onSelectIp={() => {}} />
+      <AlertList alerts={result.data ?? []} />
     </section>
   );
 }
