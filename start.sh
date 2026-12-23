@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Start the range. Usage: ./start.sh [--soc]   (--soc adds Wazuh, needs ~8 GB RAM)
+# Start the range. Usage: ./start.sh [--soc] [--bots]
+#   --soc   adds Wazuh, needs ~8 GB RAM
+#   --bots  starts labelled traffic for BOT_HOURS hours
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -8,12 +10,25 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
-profiles=(--profile range --profile ui)
-if [ "${1:-}" = "--soc" ]; then
-  profiles+=(--profile soc)
-fi
+profiles=(--profile range --profile ml --profile ui)
+bots=false
+for arg in "$@"; do
+  case "$arg" in
+    --soc)  profiles+=(--profile soc) ;;
+    --bots) bots=true ;;
+    *) echo "Unknown option: $arg" >&2; exit 2 ;;
+  esac
+done
 
-mkdir -p logs/cowrie logs/vsftpd logs/dvwa logs/sar2html logs/victim
+log_dirs=(logs/cowrie logs/vsftpd logs/dvwa logs/sar2html logs/victim)
+mkdir -p "${log_dirs[@]}" data/labels models
+if [[ "$(uname -s)" == Linux ]]; then
+  chmod a+rwx "${log_dirs[@]}"
+fi
 docker compose "${profiles[@]}" up -d --build --wait
 docker compose "${profiles[@]}" ps
+# Started separately: `up --wait` treats a container that finishes, as the bots do, as a failure.
+if $bots; then
+  docker compose "${profiles[@]}" --profile bots up -d bots
+fi
 echo "Range is up. Dashboard: http://localhost:8081   Grafana: http://localhost:3000"
