@@ -1,77 +1,115 @@
-# Setup & operations guide
+# Setup guide
 
-Detailed setup, the Compose profiles, and troubleshooting. For the fast path see the
-[README](README.md) quick start.
+Run commands from the repo root. Use Docker with the Compose plugin and a version that supports `up --wait`. The first build needs access to image and package registries. Use an isolated demo host or VM.
 
-## 1. Requirements
+## Windows
 
-| | |
-|---|---|
-| CPU | 4+ cores |
-| RAM | 8 GB for the `range` profile; 16 GB if you also run the `soc` (Wazuh) profile |
-| Disk | 20 GB free, SSD recommended (high log volume) |
-| Software | Docker Desktop (WSL2 backend on Windows), Python 3.11+, Git, Node 18+ for the dashboard |
+Start Docker Desktop in Linux container mode. In PowerShell, copy the example environment, edit the passwords described below and start the stack.
 
-## 2. Install
-
-```bash
-git clone https://github.com/dhruvsharma06-web/Synthetic-Threat-Pipeline.git
-cd Synthetic-Threat-Pipeline
-cp .env.example .env            # fill in passwords — .env is gitignored, never commit it
-pip install -r requirements.txt
+```powershell
+Copy-Item .env.example .env
+.\Start-SOC.ps1
 ```
 
-## 3. Compose profiles
+## Linux
 
-`docker-compose.yml` is one file with three profiles, so you boot only what you need:
+Start Docker and make sure your account can run Compose. Copy the example environment, edit the passwords and start.
 
-| profile | brings up | cost |
-|---------|-----------|------|
-| `range` | the honeypots (Cowrie, VSFTPD, DVWA, sar2html, Flask victim) | light |
-| `soc`   | Wazuh indexer / manager / dashboard | heavy (~8 GB RAM) |
-| `ui`    | Loki + Promtail + Grafana log stack and the dashboard | medium |
-
-```bash
-docker compose --profile range up -d                                  # honeypots only
-docker compose --profile range --profile ui up -d                     # + log stack + dashboard
-docker compose --profile range --profile soc --profile ui up -d       # everything
-docker compose down -v                                                # stop and wipe volumes
+```sh
+cp .env.example .env
+chmod +x start.sh
+./start.sh
 ```
 
-Allow 3–5 minutes for the `soc` profile to initialise. Admin ports bind to `127.0.0.1`
-only; the honeypot network blocks outbound traffic.
+Both launchers create the log, label and model directories and start `range`, `ml` and `ui`. Linux startup makes the log directories writable by the containers. The optional `--soc` and `-Soc` switches add Wazuh. The `--bots` and `-Bots` switches also start labelled traffic.
 
-## 4. Generate traffic
+Check the running range from the host. The script probes every service, runs one short attack bot and one short normal bot, and checks that their traffic reaches the logs and Loki with the right addresses.
 
-```bash
-python -m bots.scheduler --dry-run                                  # preview the schedule
-python -m bots.scheduler --hours 8 --seed 1 --attack-ratio 0.5      # overnight labelled run
-python -m bots attackers.ssh_brute --bot-id demo-1 --duration 60    # run a single bot
-```
-Each run appends a ground-truth label row the pipeline joins against. Benign and attacker
-bots run concurrently so the dataset has both classes.
-
-## 5. Build, train, serve
-
-```bash
-make dataset     # logs → common schema → label join → features.parquet + data_card.json
-make train       # baselines + models → model.joblib + model_card.json
-make test        # full test suite
-make lint        # ruff
-
-uvicorn pipeline.api:app --port 8000     # scoring API (http://localhost:8000/health)
-python -m controller.brain                # Loki worker: tails logs and scores live
-cd frontend-simple && npm install && npm run dev
+```sh
+pip install requests
+python scripts/smoke_range.py
 ```
 
-## 6. Troubleshooting
+## Cloud VM
 
-- **FTP/SSH bots fail to log in** — the honeypot accounts must exist in the containers;
-  tune bot credentials once the range is up (the placeholders assume default accounts).
-- **`make dataset` finds nothing** — logs land under `logs/<source>/`; confirm the range
-  is writing there and `config.yaml`'s `log_dir` matches.
-- **Dashboard shows "scorer offline"** — the API isn't running or `VITE_API_URL` is wrong.
-- **`make train` says `insufficient_labelled_data`** — no attack labels yet; run the bots,
-  rebuild the dataset, retrain.
-- **Wazuh dashboard won't start** — the `soc` profile needs the full RAM; check
-  `docker compose logs wazuh.manager`.
+Use the Linux instructions and set `HONEYPOT_BIND=0.0.0.0` in .env. The default, `127.0.0.1`, keeps the vulnerable services on the machine itself. Of the range ports, only 2222 (Cowrie SSH), 21 (FTP control), 80 (sar2html) and 8080 (DVWA) may be public. Limit ingress to demo participant addresses. Use a private management SSH path and an SSH tunnel for everything else. Enforce the allowlist at the cloud firewall. With that setting Compose also publishes FTP passive ports 40000–40005, and 1514 if SOC is enabled. Keep those off public ingress. Everything else, including the lab app on 5000, always listens on loopback. Port 21 alone does not support passive FTP data transfers.
+
+Forward the dashboard and its two backends together. Keep the local port numbers so the built-in frontend URLs and CORS defaults match. Replace `user@vm` with your management SSH destination.
+
+```sh
+ssh -N -L 8081:127.0.0.1:8081 -L 3200:127.0.0.1:3200 -L 8000:127.0.0.1:8000 -L 3000:127.0.0.1:3000 -L 5000:127.0.0.1:5000 user@vm
+```
+
+Open the dashboard at http://localhost:8081 locally. Port 3000 is Grafana. Port 5000 is the lab app. For optional SOC administration, forward VM loopback ports 443 and 55000 as needed.
+
+## Compose profiles
+
+| Profile | Services |
+| --- | --- |
+| range | Cowrie, vsftpd, DVWA and its database, sar2html, victim app, Loki, Promtail |
+| ml | Scoring API and live worker |
+| ui | Loki read proxy, Grafana, frontend |
+| bots | Finite synthetic traffic scheduler |
+| tools | One-shot dataset build and training |
+| soc | Wazuh indexer, manager and dashboard |
+
+## Environment
+
+| Variable | Use |
+| --- | --- |
+| `DVWA_DB_ROOT_PASSWORD`, `DVWA_DB_PASSWORD` | Set database passwords before launch. |
+| `GRAFANA_ADMIN_PASSWORD` | Password for Grafana's `admin` user. |
+| `WAZUH_INDEXER_PASSWORD` | Optional SOC only. Keep it in sync with the indexer credential. The example uses the image default. |
+| `WAZUH_ENABLED` | Controls the victim app's Wazuh integration. The profile switch selects the SOC services. |
+| `BOT_HOURS`, `BOT_SEED` | Scheduler duration and reproducible plan, defaulting to 8 hours and seed 42. Reusing a seed repeats run IDs and source addresses. |
+| `HONEYPOT_BIND` | Address the honeypot ports listen on. Defaults to `127.0.0.1`. |
+| `API_WRITE_KEY` | Required. Used by the live worker to submit events. |
+| `API_READ_KEY` | Optional locally. Set it, different from the write key, before exposing the API. |
+| `CORS_ORIGINS` | Comma-separated browser origins. Local defaults are `http://localhost:8081,http://localhost:5173`. |
+| `VITE_API_URL`, `VITE_LOKI_URL`, `VITE_API_READ_KEY` | Browser-facing endpoints and read key baked in at build time. Rebuild after changing them. |
+
+Standalone Python commands use paths from `config.yaml`. Override them with `LOG_DIR`, `DATA_DIR`, `LABELS_DIR` or `MODEL_DIR` where applicable. Export API environment variables in the shell for standalone serving. Compose injects its own service environment.
+
+## Overnight data and training
+
+The overnight run has yet to take place. The dry-run plan estimates about 133,000 labelled events in 8 hours. Compare actual counts and per-class coverage with the data card after collection.
+
+Start the range with bots and leave it running for `BOT_HOURS` hours. Keep the computer awake.
+
+```sh
+./start.sh --bots            # Windows: .\Start-SOC.ps1 -Bots
+docker compose --profile bots logs -f bots
+```
+
+The bots only target services inside the lab network. Each run writes its label rows to `data/labels/`. When the `bots` container has exited, build the dataset and train:
+
+```sh
+docker compose --profile tools run --rm trainer
+```
+
+The trainer runs the dataset builder and then training. Inspect `data/data_card.json` and `models/model_card.json`. The scorer reloads the bundle when it changes.
+
+## API keys
+
+Send keys in `X-API-Key`. A configured read key protects `/model`, `/data-card`, `/alerts` and `/stats`. The write key also authorizes reads and separately protects `POST /score`. Compose refuses to start without a write key, because the honeypots share a network with the scorer. An empty read key leaves reads open. Standalone serving also accepts an empty write key. `/health` is always open. The Compose worker receives the write key from .env.
+
+## Dashboard on Vercel
+
+Use `frontend-simple` as the project root and the `npm run build` script with Vite's `dist` output. Configure the three `VITE_*` connection settings shown above and rebuild. The read key is public by design because it ships in browser JavaScript. Keep the write key on the server.
+
+Include the exact Vercel origin, with scheme, in API `CORS_ORIGINS`. An HTTPS page cannot call an HTTP API. The API needs TLS, and the Loki endpoint needs HTTPS if the browser uses it. The repo supplies neither public TLS termination nor a private browser access gateway. Keep the VM restrictions above by providing private access to those HTTPS endpoints. The bundled Loki proxy accepts the local dashboard addresses only. Add your Vercel origin to the list in [nginx/loki.conf](nginx/loki.conf). It does not authenticate readers. Give viewers access only to logs they may read.
+
+## Demo-video checklist
+
+- Start before recording and wait for images and services.
+- Show the dashboard and API health, then make a normal request to the lab app.
+- Look for the request in logs and show the dashboard's actual state, including missing data if applicable.
+- Show the shipped data and model cards. State that the Docker range, overnight bot run and under-2-seconds target have yet to be verified in this round. CI uses made-up traffic and checks wiring only. No real detection scores exist. The Wazuh profile has not been tested.
+
+## Troubleshooting
+
+- If a launch fails, inspect `docker compose --profile range --profile ml --profile ui ps` and `docker compose --profile range --profile ml --profile ui logs scorer worker loki promtail`.
+- If the UI is empty, check the browser-facing URLs, SSH forwards, CORS origin and read key. A 401 means the relevant key is missing or wrong.
+- If scoring returns 503, check `/health` for model availability and make sure the trainer wrote the bundle to `models/`.
+- If labels are missing, compare the CSV source addresses and time bounds with captured events. Unclaimed events stay unlabelled.
+- If FTP control connects but transfers fail, check passive data connectivity. Those data ports must stay off public ingress.
