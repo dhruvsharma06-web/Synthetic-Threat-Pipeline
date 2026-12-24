@@ -4,6 +4,8 @@ A Docker lab that collects honeypot logs, builds features from them and scores r
 
 ![The live dashboard: flagged windows, a map, and alerts named by attack type](docs/dashboard.png)
 
+**[Open the demo site](https://honeynet-soc.vercel.app)**
+
 *Sample alerts, for illustration. Measured results are [below](#security-and-status).*
 
 ## Quick start

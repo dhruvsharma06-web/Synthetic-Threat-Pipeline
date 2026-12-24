@@ -1,4 +1,6 @@
-import { API_KEY, API_URL, LOKI_URL, LOG_LIMIT } from "./config";
+import { API_KEY, API_URL, DEMO, LOKI_URL, LOG_LIMIT } from "./config";
+
+const demo = DEMO ? import("./demo") : null;
 
 async function getJson(url, signal, headers) {
   const res = await fetch(url, { signal, headers });
@@ -6,11 +8,12 @@ async function getJson(url, signal, headers) {
   return res.json();
 }
 
-export const apiGet = (path, signal) =>
-  getJson(`${API_URL}${path}`, signal, API_KEY ? { "X-API-Key": API_KEY } : undefined);
+export const apiGet = async (path, signal) =>
+  demo ? (await demo).apiGet(path) : getJson(`${API_URL}${path}`, signal, API_KEY ? { "X-API-Key": API_KEY } : undefined);
 
 // Newest entries first, flattened across streams.
 export async function lokiEntries(query, minutes, signal, limit = LOG_LIMIT) {
+  if (demo) return (await demo).lokiEntries(query);
   const end = BigInt(Date.now()) * 1000000n;
   const start = end - BigInt(minutes) * 60000000000n;
   const params = new URLSearchParams({ query, limit, start, end, direction: "backward" });

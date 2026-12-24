@@ -7,6 +7,8 @@ venv/
 *.csv
 *.log
 *.json
+!frontend-simple/vercel.json
+!frontend-simple/src/demo/*.json
 !/frontend-simple/package.json
 !/frontend-simple/package-lock.json
 !/frontend-simple/tsconfig.json
@@ -37,8 +39,10 @@ data/
 models/
 *.parquet
 *.joblib
-demo/
+/demo/
 graphify-out/
 .graphifyignore
 *.bak
 *.zip
+
+.vercel

@@ -1,3 +1,4 @@
+import { DEMO } from "../config";
 import Icon from "./Icon";
 import { VIEWS } from "../hooks/useHashView";
 
@@ -14,7 +15,7 @@ export default function Header({ view, apiState }) {
         ))}
       </nav>
       <span className={`api-state ${apiState === "ok" || apiState === "loading" ? "" : "api-bad"}`}>
-        Scoring API: {API_TEXT[apiState]}
+        {DEMO ? "Demo data" : `Scoring API: ${API_TEXT[apiState]}`}
       </span>
     </header>
   );

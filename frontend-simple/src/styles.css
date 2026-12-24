@@ -20,6 +20,8 @@ button, summary { cursor: pointer; color: var(--blue); font: inherit; font-weigh
 button { border: none; white-space: nowrap; border-radius: 20px; padding: 8px 16px; background: #edf3ff; }
 :focus-visible { outline: 3px solid #154bc2; outline-offset: 2px; box-shadow: 0 0 0 6px white; }
 .header :focus-visible, .toast :focus-visible { outline-color: white; box-shadow: 0 0 0 3px #081633; }
+.demo-note { padding: 10px var(--gutter); background: #091633; color: white; font-size: 13px; }
+.demo-note a { color: #a9ccff; }
 .header, .hero {
   padding-inline: var(--gutter);
   color: white;

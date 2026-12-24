@@ -137,6 +137,10 @@ Send keys in `X-API-Key`. A configured read key protects `/model`, `/data-card`,
 
 ## Dashboard on Vercel
 
+The demo site is https://honeynet-soc.vercel.app. It has no lab behind it: `frontend-simple/vercel.json` builds it with `VITE_DEMO=true`, which shows made-up sample alerts and the real cards of a two-hour range run. To publish it again, run `npx vercel deploy --prod` in `frontend-simple`.
+
+To show a real lab instead, remove `VITE_DEMO=true` from that file and follow the rest of this section.
+
 Use `frontend-simple` as the project root and the `npm run build` script with Vite's `dist` output. Configure the three `VITE_*` connection settings shown above and rebuild. The read key is public by design because it ships in browser JavaScript. Keep the write key on the server.
 
 Include the exact Vercel origin, with scheme, in API `CORS_ORIGINS`. An HTTPS page cannot call an HTTP API. The API needs TLS, and the Loki endpoint needs HTTPS if the browser uses it. The repo supplies neither public TLS termination nor a private browser access gateway. Keep the VM restrictions above by providing private access to those HTTPS endpoints. The bundled Loki proxy forwards only `/loki/api/v1/query_range`. Its default CORS allowlist covers the local dashboard addresses. Add your Vercel origin to the list in [nginx/loki.conf](nginx/loki.conf). After editing `nginx/loki.conf`, run `docker compose --profile range --profile ui restart loki-proxy`. Rerun the start script after changing `CORS_ORIGINS`. The proxy does not authenticate readers. Give viewers access only to logs they may read.

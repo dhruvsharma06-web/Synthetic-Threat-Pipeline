@@ -1,0 +1,547 @@
+{
+  "model_version": "0597eeac4625",
+  "trained_at": "2026-12-23T14:19:17+00:00",
+  "seed": 42,
+  "libraries": {
+    "python": "3.11.18",
+    "scikit-learn": "1.9.1"
+  },
+  "feature_rows_total": 8401,
+  "labelled_rows": 8391,
+  "label_balance": {
+    "normal": 7399,
+    "attack": 992
+  },
+  "public_training_rows": 0,
+  "features": [
+    "events",
+    "events_per_min",
+    "distinct_usernames",
+    "distinct_passwords",
+    "distinct_urls",
+    "distinct_payloads",
+    "failed_login_ratio",
+    "http_error_ratio",
+    "success_after_fail",
+    "iat_mean",
+    "iat_std",
+    "burstiness",
+    "payload_len_mean",
+    "payload_special",
+    "payload_sql_kw",
+    "payload_traversal",
+    "payload_shell_meta",
+    "payload_encoded"
+  ],
+  "status": "trained",
+  "best_model": "lightgbm",
+  "chosen_by": "cross-validated F1 on the training period",
+  "threshold": 0.86,
+  "split": {
+    "scheme": "time-ordered, no shared windows",
+    "test_frac": 0.3,
+    "cv_folds": 5,
+    "train_rows": 6127,
+    "test_rows": 2191,
+    "partial_train_rows": 28868,
+    "partial_test_rows": 10198,
+    "run_disjoint": true,
+    "test_attack_runs": 48,
+    "test_normal_runs": 385,
+    "train_until": "2026-12-23T13:45:00+00:00",
+    "test_until": "2026-12-23T14:30:00+00:00"
+  },
+  "results": {
+    "baseline_rules": {
+      "precision": 0.5354,
+      "recall": 0.7468,
+      "f1": 0.6237,
+      "fpr": 0.0771,
+      "roc_auc": null,
+      "pr_auc": null,
+      "per_class": {
+        "normal": {
+          "precision": 0.9684,
+          "recall": 0.9229,
+          "f1": 0.9451,
+          "pr_auc": null,
+          "support": 1958
+        },
+        "attack": {
+          "precision": 0.5354,
+          "recall": 0.7468,
+          "f1": 0.6237,
+          "pr_auc": null,
+          "support": 233
+        }
+      },
+      "confusion": [
+        [
+          1807,
+          151
+        ],
+        [
+          59,
+          174
+        ]
+      ],
+      "support_pos": 233,
+      "support_total": 2191
+    },
+    "baseline_v1_3feat": {
+      "precision": 0.8856,
+      "recall": 0.897,
+      "f1": 0.8913,
+      "fpr": 0.0138,
+      "roc_auc": 0.9798,
+      "pr_auc": 0.948,
+      "per_class": {
+        "normal": {
+          "precision": 0.9877,
+          "recall": 0.9862,
+          "f1": 0.987,
+          "pr_auc": 0.9958,
+          "support": 1958
+        },
+        "attack": {
+          "precision": 0.8856,
+          "recall": 0.897,
+          "f1": 0.8913,
+          "pr_auc": 0.948,
+          "support": 233
+        }
+      },
+      "confusion": [
+        [
+          1931,
+          27
+        ],
+        [
+          24,
+          209
+        ]
+      ],
+      "support_pos": 233,
+      "support_total": 2191
+    },
+    "isolation_forest": {
+      "precision": 0.3094,
+      "recall": 0.9785,
+      "f1": 0.4701,
+      "fpr": 0.26,
+      "roc_auc": null,
+      "pr_auc": null,
+      "per_class": {
+        "normal": {
+          "precision": 0.9966,
+          "recall": 0.74,
+          "f1": 0.8494,
+          "pr_auc": null,
+          "support": 1958
+        },
+        "attack": {
+          "precision": 0.3094,
+          "recall": 0.9785,
+          "f1": 0.4701,
+          "pr_auc": null,
+          "support": 233
+        }
+      },
+      "confusion": [
+        [
+          1449,
+          509
+        ],
+        [
+          5,
+          228
+        ]
+      ],
+      "support_pos": 233,
+      "support_total": 2191
+    },
+    "logreg": {
+      "precision": 0.9657,
+      "recall": 0.9657,
+      "f1": 0.9657,
+      "fpr": 0.0041,
+      "roc_auc": 0.9993,
+      "pr_auc": 0.9941,
+      "per_class": {
+        "normal": {
+          "precision": 0.9959,
+          "recall": 0.9959,
+          "f1": 0.9959,
+          "pr_auc": 0.9999,
+          "support": 1958
+        },
+        "attack": {
+          "precision": 0.9657,
+          "recall": 0.9657,
+          "f1": 0.9657,
+          "pr_auc": 0.9941,
+          "support": 233
+        }
+      },
+      "confusion": [
+        [
+          1950,
+          8
+        ],
+        [
+          8,
+          225
+        ]
+      ],
+      "support_pos": 233,
+      "support_total": 2191,
+      "cv_f1": 0.8734,
+      "threshold": 0.77
+    },
+    "random_forest": {
+      "precision": 0.9788,
+      "recall": 0.9914,
+      "f1": 0.9851,
+      "fpr": 0.0026,
+      "roc_auc": 0.9999,
+      "pr_auc": 0.9995,
+      "per_class": {
+        "normal": {
+          "precision": 0.999,
+          "recall": 0.9974,
+          "f1": 0.9982,
+          "pr_auc": 1.0,
+          "support": 1958
+        },
+        "attack": {
+          "precision": 0.9788,
+          "recall": 0.9914,
+          "f1": 0.9851,
+          "pr_auc": 0.9995,
+          "support": 233
+        }
+      },
+      "confusion": [
+        [
+          1953,
+          5
+        ],
+        [
+          2,
+          231
+        ]
+      ],
+      "support_pos": 233,
+      "support_total": 2191,
+      "cv_f1": 0.9191,
+      "threshold": 0.68
+    },
+    "lightgbm": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "fpr": 0.0,
+      "roc_auc": 1.0,
+      "pr_auc": 1.0,
+      "per_class": {
+        "normal": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "pr_auc": 1.0,
+          "support": 1958
+        },
+        "attack": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "pr_auc": 1.0,
+          "support": 233
+        }
+      },
+      "confusion": [
+        [
+          1958,
+          0
+        ],
+        [
+          0,
+          233
+        ]
+      ],
+      "support_pos": 233,
+      "support_total": 2191,
+      "cv_f1": 0.9322,
+      "threshold": 0.86
+    }
+  },
+  "partial_windows": {
+    "precision": 0.9929,
+    "recall": 0.8756,
+    "f1": 0.9306,
+    "fpr": 0.0012,
+    "roc_auc": 0.9902,
+    "pr_auc": 0.9684,
+    "per_class": {
+      "normal": {
+        "precision": 0.9774,
+        "recall": 0.9988,
+        "f1": 0.988,
+        "pr_auc": 0.9979,
+        "support": 8598
+      },
+      "attack": {
+        "precision": 0.9929,
+        "recall": 0.8756,
+        "f1": 0.9306,
+        "pr_auc": 0.9684,
+        "support": 1600
+      }
+    },
+    "confusion": [
+      [
+        8588,
+        10
+      ],
+      [
+        199,
+        1401
+      ]
+    ],
+    "support_pos": 1600,
+    "support_total": 10198
+  },
+  "beats_rules_baseline": true,
+  "beats_v1_baseline": true,
+  "attack_type_model": {
+    "status": "trained",
+    "labels": [
+      "cmdi",
+      "dirscan",
+      "ftp_brute",
+      "ftp_upload",
+      "sqli",
+      "ssh_brute",
+      "ssh_postlogin",
+      "traversal",
+      "xss"
+    ],
+    "macro_f1": 1.0,
+    "per_class": {
+      "cmdi": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 24
+      },
+      "dirscan": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 32
+      },
+      "ftp_brute": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 29
+      },
+      "ftp_upload": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 29
+      },
+      "sqli": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 31
+      },
+      "ssh_brute": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 16
+      },
+      "ssh_postlogin": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 28
+      },
+      "traversal": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 22
+      },
+      "xss": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 22
+      }
+    },
+    "confusion": [
+      [
+        24,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        32,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        29,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        29,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        31,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        16,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        28,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        22,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        22
+      ]
+    ],
+    "untrained_types": [],
+    "untested_types": [],
+    "end_to_end_macro_f1": 1.0
+  },
+  "cross_source": {
+    "status": "measured",
+    "windows": 6,
+    "source_ips": 2,
+    "flagged_rate": 0.5,
+    "note": "Share of captured, unlabelled Cowrie windows the bot-trained model flags. It approximates recall only if that traffic is all hostile; precision cannot be measured without labels. Every source IP here is private, so this is lab traffic, not attackers from the internet."
+  },
+  "explainability": {
+    "method": "shap",
+    "top_features": {
+      "iat_mean": 1.7767,
+      "payload_encoded": 1.2453,
+      "iat_std": 1.1082,
+      "distinct_payloads": 1.0817,
+      "payload_len_mean": 0.8414,
+      "distinct_usernames": 0.8208,
+      "distinct_urls": 0.6661,
+      "events": 0.6024,
+      "failed_login_ratio": 0.6008,
+      "payload_special": 0.3963
+    }
+  },
+  "targets": {
+    "attack_recall": {
+      "target": 0.95,
+      "op": ">=",
+      "value": 1.0,
+      "met": true
+    },
+    "attack_precision": {
+      "target": 0.9,
+      "op": ">=",
+      "value": 1.0,
+      "met": true
+    },
+    "false_positive_rate": {
+      "target": 0.02,
+      "op": "<=",
+      "value": 0.0,
+      "met": true
+    },
+    "attack_type_macro_f1": {
+      "target": 0.85,
+      "op": ">=",
+      "value": 1.0,
+      "met": true
+    },
+    "scoring_latency_ms": {
+      "target": 50,
+      "op": "<=",
+      "value": 11.6974,
+      "met": true
+    }
+  },
+  "leak_warning": "F1 is close to 1.00. Treat this as a leak, or as bots that are too easy to tell apart, until the features have been checked.",
+  "note": "Scores come from bot traffic in the lab, not from real attackers."
+}

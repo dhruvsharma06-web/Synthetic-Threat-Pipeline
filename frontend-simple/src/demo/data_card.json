@@ -1,0 +1,69 @@
+{
+  "generated_at": "2026-12-23T14:19:16+00:00",
+  "events_total": 102893,
+  "events_labelled": 102851,
+  "label_conflicts": 0,
+  "events_by_label": {
+    "normal": 63979,
+    "attack": 38872,
+    "unlabelled": 42
+  },
+  "events_by_source": {
+    "cowrie": 30551,
+    "vsftpd": 34837,
+    "apache": 26749,
+    "flask": 10756
+  },
+  "events_by_source_and_label": {
+    "cowrie": {
+      "unlabelled": 38,
+      "normal": 22023,
+      "attack": 8490
+    },
+    "vsftpd": {
+      "unlabelled": 1,
+      "normal": 24886,
+      "attack": 9950
+    },
+    "apache": {
+      "unlabelled": 2,
+      "attack": 20432,
+      "normal": 6315
+    },
+    "flask": {
+      "unlabelled": 1,
+      "normal": 10755
+    }
+  },
+  "attack_events_by_type": {
+    "ssh_brute": 1308,
+    "ssh_postlogin": 7182,
+    "ftp_brute": 3872,
+    "ftp_upload": 6078,
+    "sqli": 4725,
+    "xss": 4070,
+    "dirscan": 3942,
+    "traversal": 3664,
+    "cmdi": 4031
+  },
+  "feature_rows": 8401,
+  "feature_rows_by_window": {
+    "1min": 4378,
+    "5min": 2194,
+    "15min": 1829
+  },
+  "partial_window_rows": 39396,
+  "targets": {
+    "labelled_events": {
+      "target": 100000,
+      "value": 102851,
+      "met": true
+    },
+    "events_per_attack_type": {
+      "target": 1000,
+      "value": 1308,
+      "met": true
+    }
+  },
+  "note": "Labels come from the bot ground-truth join, not string matching. Unlabelled events are captured traffic no bot claimed; they are never counted as normal."
+}

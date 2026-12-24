@@ -11,7 +11,7 @@ export default [
       globals: {
         window: "readonly", document: "readonly", fetch: "readonly", console: "readonly",
         setTimeout: "readonly", clearTimeout: "readonly", AbortController: "readonly",
-        URLSearchParams: "readonly",
+        URL: "readonly", URLSearchParams: "readonly",
       },
     },
     plugins: { "react-hooks": reactHooks },
