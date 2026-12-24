@@ -10,10 +10,7 @@ const current = () => {
 export function useHashView() {
   const [view, setView] = useState(current);
   useEffect(() => {
-    const onChange = () => {
-      setView(current());
-      window.scrollTo(0, 0);
-    };
+    const onChange = () => setView(current());
     window.addEventListener("hashchange", onChange);
     return () => window.removeEventListener("hashchange", onChange);
   }, []);
