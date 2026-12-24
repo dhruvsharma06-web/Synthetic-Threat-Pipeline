@@ -236,7 +236,7 @@ caption { text-align: left; padding-bottom: 8px }
 
 /* Public demo */
 .home { --space: clamp(64px,8vw,120px); --dim: #b6b6be }
-.home > section:not(.intro), .home footer { margin-top: var(--space) }
+.home > .recognise, .home footer { margin-top: var(--space) }
 .home > section > h2 { font-size: clamp(32px,4vw,52px); letter-spacing: -.05em; line-height: 1.1; margin-bottom: 32px }
 .intro {
   display: grid; grid-template-columns: 46% 49%; gap: 5%; align-items: center;
@@ -261,16 +261,11 @@ caption { text-align: left; padding-bottom: 8px }
 .preview .ip-button { font-size: 15px }
 .preview figcaption { margin-top: 12px; font-size: 14px }
 .preview figcaption, .home footer { color: var(--dim); text-align: center }
-.metrics, .steps, .recognition { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)) }
+.metrics, .recognition { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)) }
 .metrics { padding-block: 40px; border-block: 1px solid var(--line); text-align: center }
 .metrics div { display: flex; flex-direction: column-reverse; justify-content: end }
 .metrics dd { font-size: clamp(36px,4.65vw,64px); font-weight: 600; letter-spacing: -.055em; line-height: 1.2; margin-bottom: 8px }
-.metrics div + div, .steps li + li { border-left: 1px solid var(--line) }
-.steps { margin: 0; padding: 40px 0; list-style-position: inside }
-.steps li { padding-inline: clamp(20px,3vw,48px) }
-.steps li::marker { color: #ff616b; font-weight: 600; content: counter(list-item) "  " }
-.panel.steps h3 { display: inline; color: white; font-size: 26px; letter-spacing: -.04em }
-.steps p { color: var(--dim); margin-top: 12px }
+.metrics div + div { border-left: 1px solid var(--line) }
 .recognition { gap: 28px 16px; padding: clamp(20px,3vw,48px) }
 .recognition li { display: flex; gap: 14px; align-items: center }
 .recognition .tile { flex: none }
@@ -283,9 +278,62 @@ caption { text-align: left; padding-bottom: 8px }
   .actions a { font-size: 15px }
   .preview .panel:not(.traffic) { padding: 16px }
   .preview .alert { gap: 8px }
-  .metrics, .steps, .recognition { grid-template-columns: 1fr; padding-block: 0 }
-  .metrics div, .steps li { padding-block: 24px }
+  .metrics, .recognition { grid-template-columns: 1fr; padding-block: 0 }
+  .metrics div { padding-block: 24px }
   .metrics dd { font-size: 48px }
-  .metrics div + div, .steps li + li { border-left: none; border-top: 1px solid var(--line) }
+  .metrics div + div { border-left: none; border-top: 1px solid var(--line) }
   .recognition { padding-block: 24px; gap: 16px }
+}
+.stage { position: fixed; inset: 0; pointer-events: none; z-index: -1 }
+.stage canvas { width: 100%; height: 100%; display: block }
+#root:has(.home.running) .arcs, .home:not(.running) .stage canvas { visibility: hidden }
+.home > .preview { max-width: 820px; margin: var(--space) auto }
+.still { display: grid; grid-template-columns: 46% 49%; gap: 5%; align-items: center; padding-block: 32px }
+.act-copy h3 { font-size: clamp(48px,7vw,96px); line-height: 1; letter-spacing: -.06em; margin-top: 0 }
+.act-copy p { max-width: 29ch; font-size: clamp(19px,2vw,26px); color: var(--dim) }
+.timer { font-size: clamp(44px,6vw,80px); letter-spacing: -.05em; font-weight: 600; font-variant-numeric: tabular-nums }
+.cinema .intro { min-height: 100svh; padding-bottom: calc(144px + var(--bottom)) }
+.cinema .act::after { content: ""; display: block; height: 60svh }
+.cinema .still {
+  position: sticky; top: 0; min-height: 100svh; padding-bottom: calc(104px + var(--bottom));
+}
+.cinema .intro > div, .cinema .act-copy { position: relative; isolation: isolate }
+.cinema :is(.intro > div, .act-copy)::before {
+  content: ""; position: absolute; inset: -50% -34%; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse, #000 20%, #000c 53%, transparent 71%);
+  clip-path: inset(0 max(0px, 50% - 50vw));
+}
+.cinema .impact { position: relative; z-index: 1; transition: opacity 500ms ease-out, transform 500ms ease-out }
+.cinema:not(.hit) .impact:not(:focus-within) { opacity: 0; transform: translateY(24px); pointer-events: none }
+.groups { display: none }
+.cinema .groups { display: contents }
+.groups span {
+  --half: min(25svh,16vw); position: absolute; left: calc(50% + 23vw - var(--half)); top: calc(46svh + var(--half));
+  translate: -50%; font-size: 21px; font-weight: 600; opacity: 0; transition: opacity 400ms ease-out;
+}
+.groups span + span { left: calc(50% + 23vw + var(--half)); color: #ff646e }
+.sorted .groups span { opacity: 1 }
+@media (prefers-reduced-motion: no-preference) {
+  .intro > div > * { animation: rise 800ms cubic-bezier(.2,.7,.2,1) backwards }
+  .intro > div > p { animation-delay: 90ms }
+  .intro > div > .actions { animation-delay: 180ms }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(28px) } }
+.impact .panel { background: #101012f5 }
+.impact figcaption { text-shadow: 0 1px 4px black }
+@media (max-width: 940px) {
+  .stage { opacity: .85 }
+  .groups span { --half: min(25svh,27vw); left: calc(50% - var(--half)); top: calc(61svh + var(--half)); font-size: 17px }
+  .groups span + span { left: calc(50% + var(--half)) }
+  .cinema .intro { align-items: start; padding-top: 8svh }
+  .still { grid-template-columns: minmax(0,1fr); gap: 28px; max-width: 650px; margin: auto }
+  .cinema .still { align-content: start; padding-top: 12svh }
+  .cinema .impact { margin-top: 7svh }
+  .cinema :is(.intro > div, .act-copy)::before { inset-inline: -4%; background: radial-gradient(ellipse, black, #000a 52%, transparent 72%) }
+}
+@media (max-height: 650px) {
+  .cinema .still { padding-top: 16px; gap: 12px }
+  .cinema .impact { margin-top: 0 }
+  .act-copy h3, .timer { font-size: 36px }
+  .act-copy p { font-size: 17px }
 }

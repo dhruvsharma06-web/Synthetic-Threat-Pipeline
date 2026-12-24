@@ -7,6 +7,7 @@ import { parseEntry } from "../logs";
 import { verdicts as buildVerdicts } from "../verdicts";
 import AlertList from "../components/AlertList";
 import { Traffic } from "../components/Charts";
+import Story, { Metric } from "../home/Story";
 import Icon from "../components/Icon";
 
 const loadCard = (signal) => apiGet("/data-card", signal);
@@ -37,7 +38,7 @@ function Preview({ alerts, onSelectIp }) {
   );
 }
 
-export default function HomeView({ alerts, onSelectIp, source }) {
+function HomeView({ alerts, onSelectIp, source }) {
   const { data, state } = usePoll(loadCard, CARD_MS);
   const types = data?.attack_events_by_type && Object.keys(data.attack_events_by_type);
   const measure = value => state === "loading" ? "..." : num(value);
@@ -53,22 +54,15 @@ export default function HomeView({ alerts, onSelectIp, source }) {
             <a href={source}>View code</a>
           </div>
         </div>
-        <Preview alerts={alerts.data} onSelectIp={onSelectIp} />
       </section>
+      <Story steps={steps} duration={SLOWEST_ALERT} alerts={alerts.data} onSelectIp={onSelectIp} />
+      <Preview alerts={alerts.data} onSelectIp={onSelectIp} />
       <dl className="metrics">
-        <div><dt>Labelled events</dt><dd>{measure(data?.events_labelled)}</dd></div>
-        <div><dt>Attack types</dt><dd>{measure(types?.length)}</dd></div>
-        <div><dt>Slowest alert, log to screen</dt><dd>{SLOWEST_ALERT}</dd></div>
+        <div><dt>Labelled events</dt><Metric value={data?.events_labelled} label={measure(data?.events_labelled)} /></div>
+        <div><dt>Attack types</dt><Metric value={types?.length} label={measure(types?.length)} /></div>
+        <div><dt>Slowest alert, log to screen</dt><Metric value={SLOWEST_ALERT} label={SLOWEST_ALERT} /></div>
       </dl>
-      <section>
-        <h2>How it works</h2>
-        <ol className="panel steps">
-          {steps.map(([title, description]) => (
-            <li key={title}><h3>{title}</h3><p>{description}</p></li>
-          ))}
-        </ol>
-      </section>
-      <section>
+      <section className="recognise">
         <h2>What it recognises</h2>
         <ul className="panel recognition">
           {types?.map(type => (
@@ -83,3 +77,5 @@ export default function HomeView({ alerts, onSelectIp, source }) {
     </div>
   );
 }
+
+export default import.meta.env.VITE_DEMO === "true" ? HomeView : null;

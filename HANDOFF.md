@@ -19,6 +19,7 @@ Full run 51329310658 (2 hours of traffic) met every measured PRD target:
 ## Not done
 - 8 hours unattended in one go. The longest run so far is 2 hours, the limit of a free GitHub job is 6.
 - VM deployment. The Vercel site (project `honeynet-soc`, team `elites22`, https://honeynet-soc.vercel.app) runs on demo data until a lab is online.
+- Demo landing page: `frontend-simple/src/home/scene.js` (three.js, one scene) and `Story.jsx` (scroll progress, timer, reveals). Demo build only, loaded on demand; reduced motion or no WebGL gets the still layout.
 - The range on Windows Docker Desktop
 
 ## Open for Dhruv

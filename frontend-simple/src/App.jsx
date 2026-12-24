@@ -38,7 +38,7 @@ export default function App() {
         {view === "model" && <ModelView />}
         {view === "dataset" && <DatasetView />}
       </main>
-      <AlertToast alerts={alerts.data} />
+      {view !== "home" && <AlertToast alerts={alerts.data} />}
       {selectedIp && <AttackerProfile ip={selectedIp} onClose={closeProfile} />}
     </>
   );
