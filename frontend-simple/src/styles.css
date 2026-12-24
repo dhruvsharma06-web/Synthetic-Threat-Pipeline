@@ -17,7 +17,7 @@ body, h1, h2, h3, p, dl, dd, ul { margin: 0 }
 ul { list-style: none; padding: 0 }
 a, button { color: inherit }
 button, summary { cursor: pointer; min-height: 44px; font: inherit }
-button { background: var(--track); border: none; padding: 8px 16px; border-radius: 14px }
+button { background: var(--track); border: none; white-space: nowrap; flex: none; padding: 8px 16px; border-radius: 14px }
 :focus-visible { outline: 3px solid white; outline-offset: 2px }
 :is(button, nav a, summary):active { opacity: .8 }
 h1, h2, h3, strong, b, summary { font-weight: 600 }
@@ -131,7 +131,6 @@ i.Attack { background: var(--red) }
 /* Activity and profiles */
 .tile { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: linear-gradient(140deg,#500b10,#290507); color: #ff4651 }
 .tile svg { width: 24px; height: 24px }
-.profile header button { white-space: nowrap; flex: none }
 .scroll-y { position: relative; max-height: 520px; overflow: auto; padding-inline: 4px }
 .row { padding: 6px 0; font-size: 14px }
 .row + .row { border-top: 1px solid var(--line) }
@@ -140,7 +139,7 @@ i.Attack { background: var(--red) }
 .alert .muted, time { display: block }
 .confidence { text-align: right; max-width: 36% }
 .confidence strong { font-size: 25px }
-.ip-button { background: transparent; color: #d6d6dc; padding: 0; text-align: left; min-width: 44px }
+.ip-button { white-space: normal; flex: initial; background: transparent; color: #d6d6dc; padding: 0; text-align: left; min-width: 44px }
 .ip-button:hover { text-decoration: underline }
 .row > .ip, .tag { max-width: 23% }
 .message { color: #cccdd2; white-space: pre-wrap }
@@ -192,7 +191,7 @@ caption { text-align: left; padding-bottom: 8px }
   .sheet > * { grid-column: 1/-1 }
   .hero strong { font-size: min(19vw,76px) }
   .hero .word { font-size: 11vw }
-  .arcs::before { right: -80px; top: 300px; mask-image: radial-gradient(ellipse 45vw 130px at 82% 88%, black, transparent) }
+  .arcs::before { opacity: .45; right: -80px; top: 300px; mask-image: radial-gradient(ellipse 45vw 130px at 82% 88%, black, transparent) }
   .header h1 { font-size: 17px }
   .api-state { font-size: 13px; padding: 8px 10px }
   .row { flex-wrap: wrap; gap: 8px }
@@ -220,4 +219,73 @@ caption { text-align: left; padding-bottom: 8px }
   .ring circle { stroke: GrayText }
   .ring circle + circle { stroke: Highlight }
   .track i, .timeline li, .timeline i, .split i { forced-color-adjust: none }
+}
+
+/* Live shares one grid across the headline and panels. */
+@media (min-width: 761px) {
+  .live { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: clamp(16px,2vw,24px); margin-top: 24px }
+  .live .sheet { display: contents }
+  .live .hero { grid-column: span 8; align-self: center }
+  .live :is(.threat,.severity-chart) { grid-column: span 4 }
+  .live .traffic { grid-column: span 8 }
+  .live .sheet > .note { grid-row: 1 }
+}
+@media (min-width: 761px) and (max-width: 1050px) {
+  .live .types { grid-column: 1/-1 }
+}
+
+/* Public demo */
+.home { --space: clamp(64px,8vw,120px); --dim: #b6b6be }
+.home > section:not(.intro), .home footer { margin-top: var(--space) }
+.home > section > h2 { font-size: clamp(32px,4vw,52px); letter-spacing: -.05em; line-height: 1.1; margin-bottom: 32px }
+.intro {
+  display: grid; grid-template-columns: 46% 49%; gap: 5%; align-items: center;
+  min-height: 90svh; padding-block: 56px 88px;
+}
+.intro > div h2 { font-size: clamp(44px,5.65vw,76px); line-height: 1.03; letter-spacing: -.06em; text-wrap: balance }
+.intro p { font-size: 21px; max-width: 34ch; letter-spacing: -.02em; color: var(--dim) }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px }
+.home a { display: inline-flex; align-items: center; min-height: 48px; color: white; text-underline-offset: 5px }
+.actions a {
+  padding: 0 clamp(15px,1.6vw,24px); border-radius: 32px; background: #ffffff12;
+  border: 1px solid #ffffff30; font-size: 16px; font-weight: 600; text-decoration: none;
+}
+.actions a:first-child { background: #d50d1b; border-color: transparent }
+.actions a:hover { border-color: white }
+.preview { margin: 0; min-width: 0 }
+.preview .traffic { background: none; border: 0; padding: 0 0 16px; border-bottom: 1px solid var(--line); border-radius: 0 }
+.preview h2 { margin-bottom: 4px }
+.preview .timeline { height: clamp(76px,11vh,128px); margin-top: 10px }
+.preview .alert { padding: 8px 0 0; gap: 12px }
+.preview .alert strong { font-size: 17px }
+.preview .ip-button { font-size: 15px }
+.preview figcaption { margin-top: 12px; font-size: 14px }
+.preview figcaption, .home footer { color: var(--dim); text-align: center }
+.metrics, .steps, .recognition { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)) }
+.metrics { padding-block: 40px; border-block: 1px solid var(--line); text-align: center }
+.metrics div { display: flex; flex-direction: column-reverse; justify-content: end }
+.metrics dd { font-size: clamp(36px,4.65vw,64px); font-weight: 600; letter-spacing: -.055em; line-height: 1.2; margin-bottom: 8px }
+.metrics div + div, .steps li + li { border-left: 1px solid var(--line) }
+.steps { margin: 0; padding: 40px 0; list-style-position: inside }
+.steps li { padding-inline: clamp(20px,3vw,48px) }
+.steps li::marker { color: #ff616b; font-weight: 600; content: counter(list-item) "  " }
+.panel.steps h3 { display: inline; color: white; font-size: 26px; letter-spacing: -.04em }
+.steps p { color: var(--dim); margin-top: 12px }
+.recognition { gap: 28px 16px; padding: clamp(20px,3vw,48px) }
+.recognition li { display: flex; gap: 14px; align-items: center }
+.recognition .tile { flex: none }
+.home footer { font-size: 19px }
+@media (max-width: 940px) {
+  .intro { grid-template-columns: 1fr; gap: 48px; max-width: 650px; margin: auto; min-height: auto }
+  .intro > div h2 { font-size: clamp(44px,8vw,68px) }
+}
+@media (max-width: 760px) {
+  .actions a { font-size: 15px }
+  .preview .panel:not(.traffic) { padding: 16px }
+  .preview .alert { gap: 8px }
+  .metrics, .steps, .recognition { grid-template-columns: 1fr; padding-block: 0 }
+  .metrics div, .steps li { padding-block: 24px }
+  .metrics dd { font-size: 48px }
+  .metrics div + div, .steps li + li { border-left: none; border-top: 1px solid var(--line) }
+  .recognition { padding-block: 24px; gap: 16px }
 }

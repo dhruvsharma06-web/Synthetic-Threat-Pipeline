@@ -20,18 +20,26 @@ const BOTS = [
   ["traversal", "high", 0.93, web("/vulnerabilities/fi/?page=../../etc/passwd")],
   ["cmdi", "critical", 0.99, web("/vulnerabilities/exec/?ip=127.0.0.1%3Bid")],
   ["ftp_upload", "medium", 0.89, ftp("[demo] OK UPLOAD: IP, \"/upload/tool.sh\"")],
+  [null, null, 0.97, ftp("[demo] OK LOGIN: IP")],
+  [null, null, 0.99, web("/login.php")],
 ];
-const ipOf = (n) => `172.30.66.${100 + (n % BOTS.length)}`;
+const NORMAL = BOTS.flatMap(([type], i) => (type ? [] : [i]));
+const ATTACK = BOTS.flatMap(([type], i) => (type ? [i] : []));
+// Repeatable noise between 0 and 1, so every poll sees the same history.
+const noise = (n) => Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1;
+const pick = (list, n) => list[Math.floor(noise(n) * list.length)];
+const ipOf = (bot) => `172.30.66.${100 + bot}`;
 const iso = (ms) => new Date(ms).toISOString();
 
 // Sample n is scored at START + (n - 40) * 8 s, so a new one appears every 8 seconds.
 function windows() {
   const last = 40 + Math.floor((Date.now() - START) / 8000);
   return Array.from({ length: 120 }, (_, i) => last - i).filter((n) => n >= 0).map((n) => {
-    const [type, severity, confidence] = BOTS[n % BOTS.length];
+    const bot = pick(noise(n + 500) < 0.35 ? ATTACK : NORMAL, n);
+    const [type, severity, confidence] = BOTS[bot];
     const at = iso(START + (n - 40) * 8000);
     return {
-      src_ip: ipOf(n), window: ["1min", "5min", "15min"][n % 3], window_end: at, last_event: at, scored_at: at,
+      src_ip: ipOf(bot), window: ["1min", "5min", "15min"][n % 3], window_end: at, last_event: at, scored_at: at,
       events: 9 + ((n * 7) % 40), prediction: type ? 1 : 0, confidence, attack_type: type, severity: severity ?? "none",
     };
   });
@@ -58,11 +66,16 @@ export function apiGet(path) {
 
 export function lokiEntries(query) {
   const ip = query.match(/\|= "(.+)"/)?.[1];
-  const now = Math.floor(Date.now() / 3000);
-  return Array.from({ length: 100 }, (_, i) => now - i)
-    .map((n) => {
-      const [job, line] = BOTS[n % BOTS.length][3](ipOf(n));
-      return { ts: `${BigInt(n) * 3000000000n}`, job, line, ip: ipOf(n) };
+  const now = Math.floor(Date.now() / 1000);
+  // Steady normal visits, plus an attack burst in some of the 25-second blocks.
+  return Array.from({ length: 300 }, (_, i) => now - i)
+    .flatMap((second) => {
+      const block = Math.floor(second / 25);
+      const attack = noise(block) < 0.4 && noise(second) < 0.75;
+      if (!attack && noise(second + 0.5) > 0.4) return [];
+      const bot = attack ? pick(ATTACK, block + 0.5) : pick(NORMAL, second);
+      const [job, line] = BOTS[bot][3](ipOf(bot));
+      return [{ ts: `${BigInt(second) * 1000000000n}`, job, line, ip: ipOf(bot) }];
     })
     .filter((e) => !ip || e.ip === ip);
 }

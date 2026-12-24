@@ -11,7 +11,9 @@ export default function Header({ view, apiState }) {
       <nav aria-label="Views">
         {Object.entries(VIEWS).map(([id, label]) => (
           <a key={id} href={`#/${id}`} aria-current={view === id ? "page" : undefined}
-            onClick={() => setTimeout(() => window.scrollTo(0, 0))}><Icon name={id} />{label}</a>
+            onClick={() => {
+              if (!DEMO || view === id) setTimeout(() => window.scrollTo(0, 0));
+            }}><Icon name={id} />{label}</a>
         ))}
       </nav>
       <span className={`api-state ${apiState === "ok" || apiState === "loading" ? "" : "api-bad"}`}>

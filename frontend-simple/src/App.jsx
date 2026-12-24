@@ -10,6 +10,9 @@ import DatasetView from "./views/DatasetView";
 import LiveView from "./views/LiveView";
 import ModelView from "./views/ModelView";
 
+import HomeView from "./views/HomeView";
+
+const SOURCE = "https://github.com/dhruvsharma06-web/Synthetic-Threat-Pipeline/tree/v2-pipeline";
 const loadAlerts = async (signal) => (await apiGet("/alerts?limit=50", signal)).alerts ?? [];
 const loadStats = (signal) => apiGet("/stats", signal);
 
@@ -24,12 +27,13 @@ export default function App() {
     <>
       <div className="arcs" aria-hidden="true" />
       <Header view={view} apiState={alerts.state} />
-      {DEMO && (
+      {DEMO && view !== "home" && (
         <p className="demo-note">
-          Demo. Sample alerts, real model scores from our lab bots. <a href="https://github.com/dhruvsharma06-web/Synthetic-Threat-Pipeline/tree/v2-pipeline">Source code</a>
+          Demo. Sample alerts, real model scores from our lab bots. <a href={SOURCE}>Source code</a>
         </p>
       )}
-      <main>
+      <main className={view === "live" ? "live" : undefined}>
+        {DEMO && view === "home" && <HomeView alerts={alerts} onSelectIp={setSelectedIp} source={SOURCE} />}
         {view === "live" && <LiveView alerts={alerts} stats={stats} onSelectIp={setSelectedIp} />}
         {view === "model" && <ModelView />}
         {view === "dataset" && <DatasetView />}
