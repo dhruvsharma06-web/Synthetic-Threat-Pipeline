@@ -9,9 +9,9 @@ import { NO_RECENT_SCORE, verdictOf } from "./verdicts";
 const MAX_MARKERS = 100;
 // Colour, size and outline all differ, so colour is not the only signal.
 const STYLES = {
-  attack: { radius: 9, pathOptions: { color: "#ffffff", fillColor: "#c0202f", fillOpacity: 0.9, weight: 2 } },
-  normal: { radius: 6, pathOptions: { color: "#15743a", fillOpacity: 0.3, weight: 1 } },
-  unscored: { radius: 6, pathOptions: { color: "#52607a", fillOpacity: 0.1, weight: 2, dashArray: "3" } },
+  attack: { radius: 9, pathOptions: { color: "#ffffff", fillColor: "#ff2d3a", fillOpacity: 0.9, weight: 2 } },
+  normal: { radius: 6, pathOptions: { color: "#65df98", fillOpacity: 0.3, weight: 1 } },
+  unscored: { radius: 6, pathOptions: { color: "#bbb", fillOpacity: 0.1, weight: 2, dashArray: "3" } },
 };
 
 export default function WorldMap({ ips, verdicts }) {
@@ -31,7 +31,7 @@ export default function WorldMap({ ips, verdicts }) {
   }, [key]);
 
   return (
-    <section aria-label="Source map">
+    <section className="panel full"><h2>Map</h2>
       <div className="map">
         <MapContainer center={[20, 30]} zoom={2} scrollWheelZoom={false}>
           <TileLayer
@@ -57,9 +57,9 @@ export default function WorldMap({ ips, verdicts }) {
         </MapContainer>
       </div>
       <p className="legend">
-        <span className="dot dot-attack" /> Attack (large, solid)
-        <span className="dot dot-normal" /> Normal (small)
-        <span className="dot dot-unscored" /> {NO_RECENT_SCORE} (dashed). Private (lab) addresses have no real place and are drawn around Mumbai.
+        <span className="dot dot-attack" /> Attack
+        <span className="dot dot-normal" /> Normal
+        <span className="dot dot-unscored" /> {NO_RECENT_SCORE}<span>Lab addresses are placed near Mumbai</span>
       </p>
     </section>
   );

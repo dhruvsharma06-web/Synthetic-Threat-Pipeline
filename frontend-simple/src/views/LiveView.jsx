@@ -7,7 +7,9 @@ import { verdicts as buildVerdicts } from "../verdicts";
 import AlertList from "../components/AlertList";
 import EventList from "../components/EventList";
 import StateNote from "../components/StateNote";
-import StatRow from "../components/StatRow";
+import { num } from "../format";
+import { Bars, Ring, Traffic } from "../components/Charts";
+import { Hero } from "../components/StatRow";
 import TypeBreakdown from "../components/TypeBreakdown";
 import WorldMap from "../WorldMap";
 
@@ -23,11 +25,25 @@ export default function LiveView({ alerts, stats, onSelectIp }) {
 
   return (
     <>
-      <StatRow stats={stats.data} statsState={stats.state} eventCount={events.data ? events.data.length : null} />
+      <Hero title="Flagged" value={stats.data ? num(stats.data.flagged) : "..."}>
+        of {stats.data ? num(stats.data.windows) : "..."} windows
+      </Hero>
       <div className="sheet">
-        <WorldMap ips={ips} verdicts={verdicts} />
-
-        <section className="panel">
+        <StateNote state={stats.state} what="scoring" hasData={!!stats.data} />
+        <section className="panel threat">
+          <h2>Threat level</h2>
+          <Ring value={stats.data?.windows > 0 && Number.isFinite(stats.data.flagged)
+            ? stats.data.flagged / stats.data.windows : null} />
+          <p className="muted">{num(stats.data?.normal)} normal windows</p>
+        </section>
+        <Traffic events={events.data} verdicts={verdicts} />
+        <section className="panel severity-chart">
+          <h2>Severity</h2>
+          <Bars severity rows={["Critical", "High", "Medium"].map(name =>
+            [name, stats.data?.by_severity?.[name.toLowerCase()]])} />
+        </section>
+        <TypeBreakdown byType={stats.data?.by_type} />
+        <section className="panel alerts">
           <h2>Model alerts</h2>
           <StateNote state={alerts.state} what="scoring" hasData={!!flagged}
             empty={flagged?.length === 0 ? "No windows have been flagged." : null} />
@@ -35,11 +51,13 @@ export default function LiveView({ alerts, stats, onSelectIp }) {
             <div className="scroll-y">
               <AlertList alerts={flagged ?? []} onSelectIp={onSelectIp} />
             </div>
-            <TypeBreakdown byType={stats.data?.by_type} />
+
           </div>
         </section>
 
-        <section className="panel">
+        <WorldMap ips={ips} verdicts={verdicts} />
+        <section className="panel full">
+          <StateNote state={scored.state} what="scoring" hasData={!!scored.data} />
           <h2>Live events</h2>
           <StateNote state={events.state} what="log (Loki)" hasData={!!events.data}
             empty={events.data?.length === 0 ? `No events in the last ${WINDOW_MINUTES} minutes.` : null} />

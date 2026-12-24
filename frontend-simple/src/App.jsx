@@ -22,13 +22,13 @@ export default function App() {
 
   return (
     <>
+      <div className="arcs" aria-hidden="true" />
+      <Header view={view} apiState={alerts.state} />
       {DEMO && (
         <p className="demo-note">
-          <strong>Demo:</strong> the alerts and events are made-up samples. The Model and Dataset pages show a real two-hour
-          lab run against our own bots. <a href="https://github.com/dhruvsharma06-web/Synthetic-Threat-Pipeline/tree/v2-pipeline">Source code</a>
+          Demo. Sample alerts, real model scores from our lab bots. <a href="https://github.com/dhruvsharma06-web/Synthetic-Threat-Pipeline/tree/v2-pipeline">Source code</a>
         </p>
       )}
-      <Header view={view} apiState={alerts.state} />
       <main>
         {view === "live" && <LiveView alerts={alerts} stats={stats} onSelectIp={setSelectedIp} />}
         {view === "model" && <ModelView />}

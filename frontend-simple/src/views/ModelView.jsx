@@ -1,6 +1,7 @@
 import { apiGet } from "../api";
 import { CARD_MS } from "../config";
-import { dateTime, num, text } from "../format";
+import { dateTime, num, text, typeName, plain } from "../format";
+import { Bars, Ring } from "../components/Charts";
 import { usePoll } from "../hooks/usePoll";
 import { Confusion, PerClass } from "../components/ClassTables";
 import Facts from "../components/Facts";
@@ -22,18 +23,54 @@ function Card({ card }) {
   const top = Object.entries(card.explainability?.top_features ?? {});
   const typeModel = card.attack_type_model;
   const leak = card.leak_warning;
+  const best = card.best_model ?? card.shipped_model;
+  const metrics = card.results?.[best];
   return (
     <>
-      {card.status === "insufficient_labelled_data" && (
-        <p className="warning">
-          <strong>This is an anomaly detector, not a trained classifier.</strong> There is not enough labelled
-          data, so no accuracy has been measured.
-        </p>
-      )}
-      {leak && <p className="warning"><strong>Leak warning:</strong> {leak === true ? "possible data leakage." : <Facts value={leak} />}</p>}
+      <section className="panel full">
+        <h2>Model card</h2>
+        {card.status === "insufficient_labelled_data" && (
+          <p className="warning">
+            <strong>This is an anomaly detector, not a trained classifier.</strong> There is not enough labelled
+            data, so no accuracy has been measured.
+          </p>
+        )}
+        {leak && <div className="warning"><strong>Leak warning:</strong> {leak === true ? "possible data leakage." : <Facts value={leak} />}</div>}
+        {card.note && <p className="muted">{card.note}</p>}
+      </section>
+
+      {["Recall", "Precision", "F1"].map(label => (
+        <section className="panel third" key={label}>
+          <h2>{label}</h2>
+          <Ring value={metrics?.[label.toLowerCase()]} />
+        </section>
+      ))}
 
       <section className="panel">
-        <h2>Model card</h2>
+        <h2>Results</h2>
+        <h3>Models compared · F1</h3>
+        <Bars rows={results.map(([name, m]) => [plain(name), m?.f1])} percent best={plain(best)} />
+      </section>
+      <section className="panel matrix">
+        <h2>Errors</h2>
+        <Confusion title={text(best)} matrix={metrics?.confusion} />
+      </section>
+      <section className="panel full">
+        <h2>Targets</h2>
+        <Targets targets={card.targets} />
+      </section>
+      <section className="panel">
+        <h2>Attack-type model</h2>
+        <h3>Attack types · F1</h3>
+        <Bars rows={Object.entries(typeModel?.per_class ?? {}).map(([k, m]) => [typeName(k), m?.f1])} percent />
+      </section>
+      <section className="panel">
+        <h2>Top features</h2>
+        <Bars rows={top.map(([name, n]) => [plain(name), n])} />
+      </section>
+
+      <details className="panel full">
+        <summary>All numbers</summary>
         <Facts value={{
           status: STATUS[card.status] ?? text(card.status),
           version: text(card.model_version),
@@ -43,11 +80,6 @@ function Card({ card }) {
           "beats rules baseline": card.beats_rules_baseline ?? null,
           "beats v1 baseline": card.beats_v1_baseline ?? null,
         }} />
-        {card.note && <p className="muted">{card.note}</p>}
-      </section>
-
-      <section className="panel">
-        <h2>Results</h2>
         {results.length === 0 ? <p className="note">Metrics not measured.</p> : (
           <>
             <Table
@@ -59,19 +91,13 @@ function Card({ card }) {
               ])}
             />
             {results.map(([name, m]) => (
-              <details key={name} open={name === card.best_model}>
-                <summary>{name}: per class and confusion matrix</summary>
+              <div key={name}>
                 <PerClass title={name} perClass={m?.per_class} />
                 <Confusion title={name} matrix={m?.confusion} />
-              </details>
+              </div>
             ))}
           </>
         )}
-      </section>
-
-      <section className="panel">
-        <h2>Targets</h2>
-        <Targets targets={card.targets} />
         {card.split && (
           <Facts value={{
             "attack runs tested": num(card.split.test_attack_runs),
@@ -79,10 +105,7 @@ function Card({ card }) {
             "test runs unseen in training": card.split.run_disjoint ?? null,
           }} />
         )}
-      </section>
-
-      <section className="panel">
-        <h2>Attack-type model</h2>
+        <h3>Attack type metrics</h3>
         {!typeModel ? <p className="note">Not measured.</p> : (
           <>
             <Facts value={{ status: text(typeModel.status), "macro F1": num(typeModel.macro_f1),
@@ -92,20 +115,13 @@ function Card({ card }) {
             <Confusion title="Attack types" matrix={typeModel.confusion} labels={typeModel.labels} />
           </>
         )}
-      </section>
-
-      <section className="panel">
-        <h2>Cross-source result</h2>
+        <h3>Cross-source result</h3>
         <Facts value={card.cross_source ?? null} />
-      </section>
-
-      <section className="panel">
-        <h2>Top features</h2>
         {top.length === 0 ? <p className="note">Not measured.</p> : (
           <Table caption={`Importance (${text(card.explainability?.method)})`} head={["Feature", "Importance"]}
             rows={top.map(([name, v]) => [name, num(v)])} />
         )}
-      </section>
+      </details>
     </>
   );
 }
@@ -114,13 +130,9 @@ export default function ModelView() {
   const { data, state } = usePoll(loadCard, CARD_MS);
   const none = data && (!data.status || data.status.startsWith("no"));
   const best = data?.best_model ?? data?.shipped_model;
-  const metrics = data?.results?.[best];
   return (
     <>
-      <Hero title="Model" items={[
-        ["Best model", text(best)], ["Recall", num(metrics?.recall)],
-        ["Precision", num(metrics?.precision)], ["F1", num(metrics?.f1)],
-      ]} />
+      <Hero title="Model" value={state === "loading" && !data ? "..." : text(plain(best))} />
       <div className="sheet">
         <StateNote state={state} what="scoring" hasData={!!data}
           empty={none ? "No model card yet. Train a model, then reload." : null} />

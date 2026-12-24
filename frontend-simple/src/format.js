@@ -35,3 +35,14 @@ export function dateTime(value) {
 }
 
 export const lokiDate = (ns) => new Date(Number(ns.slice(0, -6)));
+
+const PLAIN = {
+  baseline_rules: "Simple rules", baseline_v1_3feat: "Version 1", isolation_forest: "Isolation forest",
+  logreg: "Logistic regression", random_forest: "Random forest", lightgbm: "LightGBM",
+  iat_mean: "Average gap between events", iat_std: "Variation in gaps", payload_encoded: "Encoded input",
+  distinct_payloads: "Different inputs", payload_len_mean: "Input length", payload_special: "Special characters",
+  distinct_usernames: "Different usernames", distinct_passwords: "Different passwords", distinct_urls: "Different pages",
+  events: "Number of events", failed_login_ratio: "Share of failed logins",
+};
+// Everyday name for a model or feature; unknown ones keep their code name.
+export const plain = (name) => PLAIN[name] ?? name;
