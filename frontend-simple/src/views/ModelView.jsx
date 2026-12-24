@@ -4,6 +4,7 @@ import { dateTime, num, text } from "../format";
 import { usePoll } from "../hooks/usePoll";
 import { Confusion, PerClass } from "../components/ClassTables";
 import Facts from "../components/Facts";
+import { Hero } from "../components/StatRow";
 import StateNote from "../components/StateNote";
 import Table from "../components/Table";
 import Targets from "../components/Targets";
@@ -112,11 +113,19 @@ function Card({ card }) {
 export default function ModelView() {
   const { data, state } = usePoll(loadCard, CARD_MS);
   const none = data && (!data.status || data.status.startsWith("no"));
+  const best = data?.best_model ?? data?.shipped_model;
+  const metrics = data?.results?.[best];
   return (
     <>
-      <StateNote state={state} what="scoring" hasData={!!data}
-        empty={none ? "No model card yet. Train a model, then reload." : null} />
-      {data && !none && <Card card={data} />}
+      <Hero title="Model" items={[
+        ["Best model", text(best)], ["Recall", num(metrics?.recall)],
+        ["Precision", num(metrics?.precision)], ["F1", num(metrics?.f1)],
+      ]} />
+      <div className="sheet">
+        <StateNote state={state} what="scoring" hasData={!!data}
+          empty={none ? "No model card yet. Train a model, then reload." : null} />
+        {data && !none && <Card card={data} />}
+      </div>
     </>
   );
 }

@@ -9,9 +9,9 @@ import { NO_RECENT_SCORE, verdictOf } from "./verdicts";
 const MAX_MARKERS = 100;
 // Colour, size and outline all differ, so colour is not the only signal.
 const STYLES = {
-  attack: { radius: 9, pathOptions: { color: "#ff6b6b", fillOpacity: 0.7, weight: 3 } },
-  normal: { radius: 6, pathOptions: { color: "#4ade80", fillOpacity: 0.3, weight: 1 } },
-  unscored: { radius: 6, pathOptions: { color: "#94a3b8", fillOpacity: 0.1, weight: 2, dashArray: "3" } },
+  attack: { radius: 9, pathOptions: { color: "#ffffff", fillColor: "#c0202f", fillOpacity: 0.9, weight: 2 } },
+  normal: { radius: 6, pathOptions: { color: "#15743a", fillOpacity: 0.3, weight: 1 } },
+  unscored: { radius: 6, pathOptions: { color: "#52607a", fillOpacity: 0.1, weight: 2, dashArray: "3" } },
 };
 
 export default function WorldMap({ ips, verdicts }) {

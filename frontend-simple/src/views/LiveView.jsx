@@ -24,26 +24,28 @@ export default function LiveView({ alerts, stats, onSelectIp }) {
   return (
     <>
       <StatRow stats={stats.data} statsState={stats.state} eventCount={events.data ? events.data.length : null} />
-      <WorldMap ips={ips} verdicts={verdicts} />
+      <div className="sheet">
+        <WorldMap ips={ips} verdicts={verdicts} />
 
-      <section className="panel">
-        <h2>Model alerts</h2>
-        <StateNote state={alerts.state} what="scoring" hasData={!!flagged}
-          empty={flagged?.length === 0 ? "No windows have been flagged." : null} />
-        <div className="alerts-grid">
-          <div className="scroll-y">
-            <AlertList alerts={flagged ?? []} onSelectIp={onSelectIp} />
+        <section className="panel">
+          <h2>Model alerts</h2>
+          <StateNote state={alerts.state} what="scoring" hasData={!!flagged}
+            empty={flagged?.length === 0 ? "No windows have been flagged." : null} />
+          <div className="alerts-grid">
+            <div className="scroll-y">
+              <AlertList alerts={flagged ?? []} onSelectIp={onSelectIp} />
+            </div>
+            <TypeBreakdown byType={stats.data?.by_type} />
           </div>
-          <TypeBreakdown byType={stats.data?.by_type} />
-        </div>
-      </section>
+        </section>
 
-      <section className="panel">
-        <h2>Live events</h2>
-        <StateNote state={events.state} what="log (Loki)" hasData={!!events.data}
-          empty={events.data?.length === 0 ? `No events in the last ${WINDOW_MINUTES} minutes.` : null} />
-        <EventList events={events.data ?? []} verdicts={verdicts} onSelectIp={onSelectIp} />
-      </section>
+        <section className="panel">
+          <h2>Live events</h2>
+          <StateNote state={events.state} what="log (Loki)" hasData={!!events.data}
+            empty={events.data?.length === 0 ? `No events in the last ${WINDOW_MINUTES} minutes.` : null} />
+          <EventList events={events.data ?? []} verdicts={verdicts} onSelectIp={onSelectIp} />
+        </section>
+      </div>
     </>
   );
 }

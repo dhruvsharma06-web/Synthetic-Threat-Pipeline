@@ -86,7 +86,8 @@ def story(page, bots, seen):
 
     def alert(ip, what):
         row = need(page.locator(".alerts-grid .alert", has=button(ip)), f"the alert for {what} from {ip}")
-        seen[ip] = row.locator(".grow").inner_text()
+        name, sure = (row.locator(part).inner_text() for part in (".grow > strong", ".confidence > strong"))
+        seen[ip] = f"{name} from {ip}, {sure} confidence"
         return seen[ip]
 
     started = time.monotonic()

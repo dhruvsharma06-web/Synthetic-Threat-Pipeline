@@ -2,6 +2,10 @@
 
 A Docker lab that collects honeypot logs, builds features from them and scores recent activity in a dashboard. Training and live scoring share the same parsers and feature code.
 
+![The live dashboard: flagged windows, a map, and alerts named by attack type](docs/dashboard.png)
+
+*Sample alerts, for illustration. Measured results are [below](#security-and-status).*
+
 ## Quick start
 
 From the repo root, with Docker running and Compose v2 installed, copy .env.example to .env and replace every `change-me`. On Linux run `./start.sh`. On Windows PowerShell run `powershell -ExecutionPolicy Bypass -File .\Start-SOC.ps1`. Both start the range, ML worker and UI. The optional Wazuh profile is selected with `--soc` or `-Soc`. Add `--bots` or `-Bots` to start labelled traffic for `BOT_HOURS` hours. Use Python 3.11 for the [smoke test](SETUP_GUIDE.md#smoke-test).
