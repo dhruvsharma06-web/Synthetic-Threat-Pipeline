@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { MapContainer, TileLayer, CircleMarker, Popup } from "react-leaflet";
+import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import Verdict from "./components/Verdict";
 import { pct } from "./format";
@@ -13,6 +13,24 @@ const STYLES = {
   normal: { radius: 6, pathOptions: { color: "#65df98", fillOpacity: 0.3, weight: 1 } },
   unscored: { radius: 6, pathOptions: { color: "#bbb", fillOpacity: 0.1, weight: 2, dashArray: "3" } },
 };
+
+function MapSize() {
+  const map = useMap();
+  useEffect(() => {
+    const box = map.getContainer();
+    const observer = new window.ResizeObserver(() => {
+      map.invalidateSize();
+      if (!box.clientWidth) return;
+      const fitted = map.getZoom() === map.getMinZoom();
+      const zoom = Math.log2(box.clientWidth / 256);
+      map.setMinZoom(zoom);
+      if (fitted && map.getZoom() !== zoom) map.setZoom(zoom, { animate: false });
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [map]);
+  return null;
+}
 
 export default function WorldMap({ ips, verdicts }) {
   const [places, setPlaces] = useState({});
@@ -31,9 +49,10 @@ export default function WorldMap({ ips, verdicts }) {
   }, [key]);
 
   return (
-    <section className="panel full"><h2>Map</h2>
+    <section className="panel narrow map-card"><h2>Map</h2>
       <div className="map">
-        <MapContainer center={[20, 30]} zoom={2} scrollWheelZoom={false}>
+        <MapContainer center={[20, 0]} zoom={0} zoomSnap={0} scrollWheelZoom={false}>
+          <MapSize />
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"

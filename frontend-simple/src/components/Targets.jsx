@@ -2,7 +2,11 @@ import { num } from "../format";
 import Table from "./Table";
 
 // A value without a verdict: good so far, but part of what the target covers had no test data.
-const met = (t) => (t?.met === true ? "Met" : t?.met === false ? "Not met" : t?.value == null ? "Not measured" : "Not fully tested");
+function result(t) {
+  if (t?.met === true) return <span className="met"><span aria-hidden="true">✓ </span>Met</span>;
+  if (t?.met === false) return <span className="unmet">Not met</span>;
+  return t?.value == null ? "Not measured" : "Not fully tested";
+}
 
 export default function Targets({ targets }) {
   const entries = Object.entries(targets ?? {});
@@ -15,7 +19,7 @@ export default function Targets({ targets }) {
         name.replace(/_/g, " "),
         t?.op ? `${t.op} ${num(t.target)}` : num(t?.target),
         num(t?.value),
-        met(t),
+        result(t),
       ])}
     />
   );

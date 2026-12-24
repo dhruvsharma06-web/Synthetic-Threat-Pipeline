@@ -31,11 +31,14 @@ const pick = (list, n) => list[Math.floor(noise(n) * list.length)];
 const ipOf = (bot) => `172.30.66.${100 + bot}`;
 const iso = (ms) => new Date(ms).toISOString();
 
+// One sample in three is an attack.
+const botOf = (n) => pick(noise(n + 500) < 0.35 ? ATTACK : NORMAL, n);
+
 // Sample n is scored at START + (n - 40) * 8 s, so a new one appears every 8 seconds.
 function windows() {
   const last = 40 + Math.floor((Date.now() - START) / 8000);
   return Array.from({ length: 120 }, (_, i) => last - i).filter((n) => n >= 0).map((n) => {
-    const bot = pick(noise(n + 500) < 0.35 ? ATTACK : NORMAL, n);
+    const bot = botOf(n);
     const [type, severity, confidence] = BOTS[bot];
     const at = iso(START + (n - 40) * 8000);
     return {
@@ -64,18 +67,20 @@ export function apiGet(path) {
   return { alerts: shown.filter((w) => !ip || w.src_ip === ip).slice(0, Number(searchParams.get("limit"))) };
 }
 
-export function lokiEntries(query) {
+export function lokiEntries(query, minutes, limit) {
   const ip = query.match(/\|= "(.+)"/)?.[1];
   const now = Math.floor(Date.now() / 1000);
-  // Steady normal visits, plus an attack burst in some of the 25-second blocks.
-  return Array.from({ length: 300 }, (_, i) => now - i)
+  // Steady normal visits, plus the traffic behind each attack sample in the 8 seconds before it is scored.
+  return Array.from({ length: Math.min(minutes, 90) * 60 }, (_, i) => now - i)
     .flatMap((second) => {
-      const block = Math.floor(second / 25);
-      const attack = noise(block) < 0.4 && noise(second) < 0.75;
+      const n = Math.ceil((second * 1000 - START) / 8000) + 40;
+      const sample = botOf(n);
+      const attack = n >= 0 && BOTS[sample][0] && noise(second) < 0.85;
       if (!attack && noise(second + 0.5) > 0.4) return [];
-      const bot = attack ? pick(ATTACK, block + 0.5) : pick(NORMAL, second);
+      const bot = attack ? sample : pick(NORMAL, second);
       const [job, line] = BOTS[bot][3](ipOf(bot));
       return [{ ts: `${BigInt(second) * 1000000000n}`, job, line, ip: ipOf(bot) }];
     })
-    .filter((e) => !ip || e.ip === ip);
+    .filter((e) => !ip || e.ip === ip)
+    .slice(0, limit);
 }

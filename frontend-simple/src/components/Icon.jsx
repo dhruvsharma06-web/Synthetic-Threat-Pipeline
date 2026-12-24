@@ -1,4 +1,8 @@
 const paths = {
+  Critical: "M12 3 2 21h20zM12 10v4m0 3h.1",
+  High: "M5 12l7-7 7 7M5 19l7-7 7 7",
+  Medium: "M5 15l7-7 7 7",
+  Normal: "M12 2 3 6v6q0 6 9 10 9-4 9-10V6zM8 12l3 3 5-6",
   home: "M3 10l9-8 9 8v11h-6v-8H9v8H3z",
   live: "M2 12h5l3-8 4 16 3-8h5",
   model: "M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5",

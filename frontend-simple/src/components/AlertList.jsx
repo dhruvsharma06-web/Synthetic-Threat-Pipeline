@@ -20,6 +20,7 @@ export default function AlertList({ alerts, onSelectIp }) {
             <span className="sr"> confidence</span>
             <time dateTime={a.last_event ?? a.window_end}>{time(a.last_event ?? a.window_end)}</time>
           </span>
+          {onSelectIp && <span aria-hidden="true" className="chevron">&rsaquo;</span>}
         </li>
       ))}
     </ul>

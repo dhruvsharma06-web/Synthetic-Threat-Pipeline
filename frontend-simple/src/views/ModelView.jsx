@@ -27,7 +27,7 @@ function Card({ card }) {
   const metrics = card.results?.[best];
   return (
     <>
-      <section className="panel full">
+      <section className="panel narrow">
         <h2>Model card</h2>
         {card.status === "insufficient_labelled_data" && (
           <p className="warning">
@@ -40,33 +40,32 @@ function Card({ card }) {
       </section>
 
       {["Recall", "Precision", "F1"].map(label => (
-        <section className="panel third" key={label}>
+        <section className={label === "F1" ? "panel third right" : "panel third"} key={label}>
           <h2>{label}</h2>
           <Ring value={metrics?.[label.toLowerCase()]} />
         </section>
       ))}
 
-      <section className="panel">
-        <h2>Results</h2>
-        <h3>Models compared · F1</h3>
+      <section className="panel wide">
+        <div className="card-head"><h2>Results</h2><span>Models compared · F1</span></div>
         <Bars rows={results.map(([name, m]) => [plain(name), m?.f1])} percent best={plain(best)} />
       </section>
-      <section className="panel matrix">
+      <section className="panel matrix narrow">
         <h2>Errors</h2>
         <Confusion title={text(best)} matrix={metrics?.confusion} />
       </section>
+      <section className="panel">
+        <div className="card-head"><h2>Attack-type model</h2><span>Attack types · F1</span></div>
+        <Bars icons rows={Object.entries(typeModel?.per_class ?? {}).map(([k, m]) => [typeName(k), m?.f1, k])} percent />
+      </section>
+      <section className="panel right">
+        <h2>Top features</h2>
+        <Bars rows={top.map(([name, n]) => [plain(name), n])} />
+      </section>
+
       <section className="panel full">
         <h2>Targets</h2>
         <Targets targets={card.targets} />
-      </section>
-      <section className="panel">
-        <h2>Attack-type model</h2>
-        <h3>Attack types · F1</h3>
-        <Bars rows={Object.entries(typeModel?.per_class ?? {}).map(([k, m]) => [typeName(k), m?.f1])} percent />
-      </section>
-      <section className="panel">
-        <h2>Top features</h2>
-        <Bars rows={top.map(([name, n]) => [plain(name), n])} />
       </section>
 
       <details className="panel full">
@@ -131,13 +130,11 @@ export default function ModelView() {
   const none = data && (!data.status || data.status.startsWith("no"));
   const best = data?.best_model ?? data?.shipped_model;
   return (
-    <>
+    <div className="sheet">
+      <StateNote state={state} what="scoring" hasData={!!data}
+        empty={none ? "No model card yet. Train a model, then reload." : null} />
       <Hero title="Model" value={state === "loading" && !data ? "..." : text(plain(best))} />
-      <div className="sheet">
-        <StateNote state={state} what="scoring" hasData={!!data}
-          empty={none ? "No model card yet. Train a model, then reload." : null} />
-        {data && !none && <Card card={data} />}
-      </div>
-    </>
+      {data && !none && <Card card={data} />}
+    </div>
   );
 }

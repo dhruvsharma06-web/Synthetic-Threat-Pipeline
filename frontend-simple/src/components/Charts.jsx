@@ -1,17 +1,25 @@
+import { useId } from "react";
 import { lokiDate, num, time } from "../format";
 import { LOG_LIMIT, WINDOW_MINUTES } from "../config";
 import { verdictOf } from "../verdicts";
 import Icon from "./Icon";
 
-const percentText = value => Number.isFinite(value) ? Math.round(value * 1000) / 10 + "%" : "not measured";
+export const percentText = value => Number.isFinite(value) ? Math.round(value * 1000) / 10 + "%" : "not measured";
 
 export function Ring({ value }) {
+  const id = useId();
   if (!Number.isFinite(value)) return <p className="note">not measured</p>;
   return (
     <div className="ring" role="img" aria-label={percentText(value)}>
       <svg viewBox="0 0 120 120" aria-hidden="true">
+        <defs>
+          <linearGradient id={id} x2="0" y2="1">
+            <stop stopColor="#ff4b55" />
+            <stop offset="1" stopColor="#d50d1b" />
+          </linearGradient>
+        </defs>
         <circle cx="60" cy="60" r="54" />
-        {value > 0 && <circle cx="60" cy="60" r="54" pathLength="100" strokeLinecap="round"
+        {value > 0 && <circle cx="60" cy="60" r="54" stroke={`url(#${id})`} pathLength="100" strokeLinecap="round"
           strokeDasharray={value * 100 + " 100"} transform="rotate(-90 60 60)" />}
       </svg>
       <strong>{percentText(value)}</strong>
@@ -19,13 +27,13 @@ export function Ring({ value }) {
   );
 }
 
-export function Bars({ rows, percent, best, icons, severity }) {
+export function Bars({ rows, percent, best, icons }) {
   if (!rows.length) return <p className="note">not measured</p>;
   const max = percent ? 1 : Math.max(0, ...rows.map(([, n]) => n).filter(Number.isFinite)) || 1;
   return (
     <ul className="bars">
       {rows.map(([name, n, icon]) => (
-        <li key={name} className={severity ? "sev-" + name.toLowerCase() : ""}>
+        <li key={name}>
           {icons && <span className="tile"><Icon name={icon} /></span>}
           <div className="grow">
             <div className="pair"><span>{name}</span><b>{percent ? percentText(n) : num(n)}</b></div>
@@ -66,10 +74,9 @@ export function Traffic({ events, verdicts }) {
   });
   const peak = Math.max(...buckets.map(b => b.total));
   return (
-    <section className="panel traffic">
-      <h2>Traffic</h2>
+    <section className="panel traffic wide">
+      <div className="card-head"><h2>Traffic</h2><span>last {WINDOW_MINUTES} min</span></div>
       <strong className="total">{!events ? "..." : events.length >= LOG_LIMIT ? LOG_LIMIT + "+" : num(events.length)}</strong>
-      <span className="muted"> last {WINDOW_MINUTES} min</span>
       {peak > 0 && <>
         <ul className="timeline" aria-label="Traffic by time">
           {buckets.map(({ total, attacks }, i) => {

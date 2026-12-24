@@ -8,11 +8,14 @@ export default function EventList({ events, verdicts, onSelectIp }) {
     <ul className="rows scroll-y">
       {withKeys(events).map(([key, e]) => (
         <li key={key} className="row">
-          <span className="muted">{lokiDate(e.ts).toLocaleTimeString()}</span>
-          <span className="job">{e.job}</span>
-          <IpButton ip={e.ip} onSelect={onSelectIp} />
-          {e.ip && <Verdict alert={verdicts.get(e.ip)} />}
-          <span className="grow message" title={e.message}>{e.message}</span>
+          <span className="grow">
+            <IpButton ip={e.ip} onSelect={onSelectIp} /> <small className="job">{e.job}</small>
+            <span className="message" title={e.message}>{e.message}</span>
+          </span>
+          <span className="confidence">
+            {e.ip && <Verdict alert={verdicts.get(e.ip)} />}
+            <time>{lokiDate(e.ts).toLocaleTimeString()}</time>
+          </span>
         </li>
       ))}
     </ul>

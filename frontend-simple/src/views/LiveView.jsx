@@ -8,9 +8,10 @@ import AlertList from "../components/AlertList";
 import EventList from "../components/EventList";
 import StateNote from "../components/StateNote";
 import { num } from "../format";
-import { Bars, Ring, Traffic } from "../components/Charts";
+import { percentText, Ring, Traffic } from "../components/Charts";
 import { Hero } from "../components/StatRow";
 import TypeBreakdown from "../components/TypeBreakdown";
+import Icon from "../components/Icon";
 import WorldMap from "../WorldMap";
 
 const loadEvents = async (signal) => (await lokiEntries(ALL_JOBS, WINDOW_MINUTES, signal)).map(parseEntry);
@@ -23,47 +24,50 @@ export default function LiveView({ alerts, stats, onSelectIp }) {
   const verdicts = useMemo(() => buildVerdicts(scored.data ?? [], flagged ?? []), [scored.data, flagged]);
   const ips = [...(flagged ?? []).map((a) => a.src_ip), ...(events.data ?? []).map((e) => e.ip).filter(Boolean)];
 
+  const data = stats.data;
+  const share = data?.windows > 0 && Number.isFinite(data.flagged) ? data.flagged / data.windows : null;
+
   return (
-    <>
-      <Hero title="Flagged" value={stats.data ? num(stats.data.flagged) : "..."}>
-        of {stats.data ? num(stats.data.windows) : "..."} windows
+    <div className="sheet">
+      <StateNote state={stats.state} what="scoring" hasData={!!data} />
+      <Hero title="Flagged" value={data ? num(data.flagged) : "..."}>
+        <p className="muted"><span className="share">{percentText(share)}</span> of {data ? num(data.windows) : "..."} windows</p>
+        <ul className="stats">
+          {["Critical", "High", "Medium", "Normal"].map(name => (
+            <li className="tile-stat" key={name}>
+              <Icon name={name} />
+              <strong>{num(name === "Normal" ? data?.normal : data?.by_severity && (data.by_severity[name.toLowerCase()] ?? 0))}</strong>
+              <span>{name}</span>
+            </li>
+          ))}
+        </ul>
       </Hero>
-      <div className="sheet">
-        <StateNote state={stats.state} what="scoring" hasData={!!stats.data} />
-        <section className="panel threat">
-          <h2>Threat level</h2>
-          <Ring value={stats.data?.windows > 0 && Number.isFinite(stats.data.flagged)
-            ? stats.data.flagged / stats.data.windows : null} />
-          <p className="muted">{num(stats.data?.normal)} normal windows</p>
-        </section>
-        <Traffic events={events.data} verdicts={verdicts} />
-        <section className="panel severity-chart">
-          <h2>Severity</h2>
-          <Bars severity rows={["Critical", "High", "Medium"].map(name =>
-            [name, stats.data?.by_severity?.[name.toLowerCase()]])} />
-        </section>
-        <TypeBreakdown byType={stats.data?.by_type} />
-        <section className="panel alerts">
-          <h2>Model alerts</h2>
-          <StateNote state={alerts.state} what="scoring" hasData={!!flagged}
-            empty={flagged?.length === 0 ? "No windows have been flagged." : null} />
-          <div className="alerts-grid">
-            <div className="scroll-y">
-              <AlertList alerts={flagged ?? []} onSelectIp={onSelectIp} />
-            </div>
-
+      <section className="panel narrow threat">
+        <div className="card-head"><h2>Threat level</h2><span>{num(data?.normal)} normal</span></div>
+        <div className="threat-body">
+          <Ring value={share} />
+          <TypeBreakdown byType={data?.by_type} />
+        </div>
+      </section>
+      <Traffic events={events.data} verdicts={verdicts} />
+      <WorldMap ips={ips} verdicts={verdicts} />
+      <section className="panel wide feed">
+        <h2>Model alerts</h2>
+        <StateNote state={alerts.state} what="scoring" hasData={!!flagged}
+          empty={flagged?.length === 0 ? "No windows have been flagged." : null} />
+        <div className="alerts-grid">
+          <div className="scroll-y">
+            <AlertList alerts={flagged ?? []} onSelectIp={onSelectIp} />
           </div>
-        </section>
-
-        <WorldMap ips={ips} verdicts={verdicts} />
-        <section className="panel full">
-          <StateNote state={scored.state} what="scoring" hasData={!!scored.data} />
-          <h2>Live events</h2>
-          <StateNote state={events.state} what="log (Loki)" hasData={!!events.data}
-            empty={events.data?.length === 0 ? `No events in the last ${WINDOW_MINUTES} minutes.` : null} />
-          <EventList events={events.data ?? []} verdicts={verdicts} onSelectIp={onSelectIp} />
-        </section>
-      </div>
-    </>
+        </div>
+      </section>
+      <section className="panel narrow feed">
+        <h2>Live events</h2>
+        <StateNote state={scored.state} what="scoring" hasData={!!scored.data} />
+        <StateNote state={events.state} what="log (Loki)" hasData={!!events.data}
+          empty={events.data?.length === 0 ? `No events in the last ${WINDOW_MINUTES} minutes.` : null} />
+        <EventList events={events.data ?? []} verdicts={verdicts} onSelectIp={onSelectIp} />
+      </section>
+    </div>
   );
 }

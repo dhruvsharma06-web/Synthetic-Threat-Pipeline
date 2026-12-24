@@ -13,7 +13,7 @@ export const apiGet = async (path, signal) =>
 
 // Newest entries first, flattened across streams.
 export async function lokiEntries(query, minutes, signal, limit = LOG_LIMIT) {
-  if (demo) return (await demo).lokiEntries(query);
+  if (demo) return (await demo).lokiEntries(query, minutes, limit);
   const end = BigInt(Date.now()) * 1000000n;
   const start = end - BigInt(minutes) * 60000000000n;
   const params = new URLSearchParams({ query, limit, start, end, direction: "backward" });
