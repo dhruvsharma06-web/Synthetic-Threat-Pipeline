@@ -22,8 +22,7 @@ Full run 51329310658 (2 hours of traffic) met every measured PRD target:
 - The range on Windows Docker Desktop
 
 ## Open for Dhruv
-- Git history (commit 096d537, public) still holds old Wazuh keys, `internal_users.yml`, `frontend-simple/.env` and raw Cowrie logs. Replace those secrets if they were ever used elsewhere, then decide on rewriting history.
-- `Dockerfile.manager`, `filebeat.yml` and `wazuh-dashboard-config.yml` are unused. Delete them?
+- Git history (commit 096d537, public) and `main` still hold old Wazuh files and raw Cowrie logs. Checked on 2026-12-24: every password is a published default, the key is from Wazuh's own demo certificate, `.env` held display settings only, and the logs hold only private Docker addresses. Nothing needs replacing.
 - Which VM, whether to put the honeypot on the internet, and when to merge to `main`
 
 ## Verify

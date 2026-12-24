@@ -42,6 +42,23 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python scripts/smoke_range.py
 ```
 
+## Test with a friend
+
+The current version is on the `v2-pipeline` branch. `main` still holds the old one, so name the branch when cloning. The machine that runs the lab needs Docker. The lab has been tested on Linux only, not yet on Docker Desktop for Windows.
+
+```sh
+git clone -b v2-pipeline https://github.com/dhruvsharma06-web/Synthetic-Threat-Pipeline.git
+cd Synthetic-Threat-Pipeline
+cp .env.example .env
+```
+
+1. In `.env`, replace every `change-me`, then set `BOT_HOURS=0.34` and `BOT_CONCURRENCY=24` for a 20-minute collection.
+2. Run `./start.sh --bots` and wait until the `bots` container has exited.
+3. Run `docker compose --profile tools run --rm trainer`. The dashboard at http://localhost:8081 can now name attacks.
+4. Follow the [three-minute demo](README.md#three-minute-demo) to launch one attack at a time and watch the alert.
+
+To let your friend attack from their own computer, set `HONEYPOT_BIND=0.0.0.0` and rerun the start script. They can then use ports 2222, 21, 80 and 8080 on your machine. Do this only on a private network you trust, or on a VM whose firewall admits only their address. DVWA and sar2html can be taken over on purpose. Set the value back to `127.0.0.1` when you finish. The model learned from bots, so it may miss or misname what a person does. On Docker Desktop, visitors may all appear under one address, which makes the model score them as one.
+
 ## Optional SOC
 
 Set `WAZUH_ENABLED=true` in `.env`. On the Linux Docker host, run `sudo sysctl -w vm.max_map_count=262144` if the current value is lower. Start with `./start.sh --soc` on Linux or `powershell -ExecutionPolicy Bypass -File .\Start-SOC.ps1 -Soc` on Windows. Allow about 8 GB of RAM for Wazuh. Open the Wazuh dashboard at https://localhost and sign in as `admin`. The SOC workflow on GitHub starts this profile and follows a failed login to a Wazuh alert.
