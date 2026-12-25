@@ -87,6 +87,7 @@ services:
   victim-app:
     profiles: [range]
     build: ./victim-laptop
+    init: true   # the Wazuh agent restarts itself on first contact, and hangs for minutes if nothing reaps its processes
     ports: ["127.0.0.1:5000:5000"]
     environment:
       WAZUH_ENABLED: ${WAZUH_ENABLED:-false}

@@ -79,6 +79,10 @@ jobs:
           docker compose --profile '*' ps -a
           docker compose --profile '*' logs --no-color --tail 200
           docker compose exec -T victim-app tail -n 50 /var/ossec/logs/ossec.log || true
+          docker compose exec -T wazuh.manager grep -E 'WARNING|ERROR|CRITICAL' /var/ossec/logs/ossec.log || true
+          docker compose exec -T wazuh.manager grep -oE '"id":"[0-9]+","firedtimes"|"level":[0-9]+,"description":"[^"]*"' /var/ossec/logs/alerts/alerts.json | sort | uniq -c || true
+          (tail -n 1 logs/victim/victim_app.log; grep -h cowrie.login.failed logs/cowrie/cowrie.json | tail -n 1; grep -h sqli logs/dvwa/access.log | tail -n 1; tail -n 1 logs/vsftpd/vsftpd.log) \
+            | docker compose exec -T wazuh.manager /var/ossec/bin/wazuh-logtest 2>&1 || true
       - name: Stop the range
         if: always()
         run: docker compose --profile '*' down -v
