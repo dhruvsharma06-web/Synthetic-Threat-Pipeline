@@ -67,8 +67,22 @@ export function apiGet(path) {
   return { alerts: shown.filter((w) => !ip || w.src_ip === ip).slice(0, Number(searchParams.get("limit"))) };
 }
 
+const WAZUH_RULES = {
+  ssh_brute: ["100012", 10, "SSH: password guessing"],
+  sqli: ["100030", 8, "Web: SQL injection"],
+  ftp_brute: ["11451", 10, "vsftpd: FTP brute force (multiple failed logins)."],
+  dirscan: ["31151", 10, "Multiple web server 400 error codes from same source ip."],
+  xss: ["100031", 8, "Web: cross-site scripting"],
+  ssh_postlogin: ["100014", 5, "SSH: command typed"],
+  traversal: ["100032", 8, "Web: path traversal"],
+  cmdi: ["100033", 10, "Web: command injection"],
+  ftp_upload: ["100021", 10, "FTP: script or program uploaded"],
+};
+const LOG_FILES = { cowrie: "cowrie.json", dvwa: "access.log", vsftpd: "vsftpd.log" };
+
 export function lokiEntries(query, minutes, limit) {
   const ip = query.match(/\|= "(.+)"/)?.[1];
+  const wazuh = query.startsWith('{job="wazuh"}');
   const now = Math.floor(Date.now() / 1000);
   // Steady normal visits, plus the traffic behind each attack sample in the 8 seconds before it is scored.
   return Array.from({ length: Math.min(minutes, 90) * 60 }, (_, i) => now - i)
@@ -79,7 +93,17 @@ export function lokiEntries(query, minutes, limit) {
       if (!attack && noise(second + 0.5) > 0.4) return [];
       const bot = attack ? sample : pick(NORMAL, second);
       const [job, line] = BOTS[bot][3](ipOf(bot));
-      return [{ ts: `${BigInt(second) * 1000000000n}`, job, line, ip: ipOf(bot) }];
+      const ts = `${BigInt(second) * 1000000000n}`;
+      if (!wazuh) return [{ ts, job, line, ip: ipOf(bot) }];
+      if (!attack) return [];
+      const [id, level, description] = WAZUH_RULES[BOTS[bot][0]];
+      return [{ ts, job: "wazuh", ip: ipOf(bot), line: JSON.stringify({
+        timestamp: iso(second * 1000).replace("Z", "+0000"),
+        rule: { id, level, description },
+        agent: { name: "demo" },
+        data: { [job === "cowrie" ? "src_ip" : "srcip"]: ipOf(bot) },
+        location: `/var/log/shared_logs/${job}/${LOG_FILES[job]}`,
+      }) }];
     })
     .filter((e) => !ip || e.ip === ip)
     .slice(0, limit);

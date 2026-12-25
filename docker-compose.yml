@@ -127,6 +127,7 @@ services:
       - ./logs/sar2html:/var/log/sar2html:ro
       - ./logs/vsftpd:/var/log/vsftpd:ro
       - ./logs/victim:/var/log/victim:ro
+      - wazuh-manager-logs:/var/log/wazuh:ro   # empty unless the soc profile runs
     depends_on:
       loki: { condition: service_healthy }
     restart: unless-stopped
@@ -299,6 +300,7 @@ services:
     volumes:
       - wazuh-manager-etc:/var/ossec/etc
       - wazuh-manager-queue:/var/ossec/queue
+      - wazuh-manager-logs:/var/ossec/logs   # Promtail sends the alerts on to the dashboard
       # Copied into /var/ossec at boot. Mounted there directly, they would stop the image restoring ossec.conf.
       - ./local_rules.xml:/wazuh-config-mount/etc/rules/local_rules.xml:ro
       - ./local_decoder.xml:/wazuh-config-mount/etc/decoders/local_decoder.xml:ro
@@ -353,3 +355,4 @@ volumes:
   wazuh-indexer-data:
   wazuh-manager-etc:
   wazuh-manager-queue:
+  wazuh-manager-logs:

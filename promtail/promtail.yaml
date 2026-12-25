@@ -37,3 +37,15 @@ scrape_configs:
         labels:
           job: victim
           __path__: /var/log/victim/victim_app.log
+  - job_name: wazuh
+    static_configs:
+      - targets: [localhost]
+        labels:
+          job: wazuh
+          __path__: /var/log/wazuh/alerts/alerts.json
+    pipeline_stages:
+      - json:
+          expressions: { timestamp: timestamp }
+      - timestamp:
+          source: timestamp
+          format: "2006-01-02T15:04:05.000-0700"

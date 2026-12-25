@@ -64,6 +64,6 @@ The whole lab was measured on 2026-12-23 in a [two-hour run on GitHub Actions](h
 
 Read the perfect scores with care. Attacks and normal traffic both come from our own scripted bots, which are easier to tell apart than real people and real attackers. The model card flags this itself. Cross-validation on the training period gave F1 0.93, and on windows that were still filling the model caught 88% of attacks. Nothing here measures detection of real attackers. The [model card](docs/MODEL_CARD.md) has the details.
 
-A separate workflow starts the Wazuh profile and checks that a failed login raises an alert. Not tested yet: eight hours in one go, a cloud VM, a Vercel deployment and Docker Desktop on Windows.
+A separate workflow starts the range with Wazuh, runs all 13 bots and checks that each attack raises its Wazuh alert while normal traffic raises nothing serious. Not tested yet: eight hours in one go, a cloud VM, a Vercel deployment and Docker Desktop on Windows.
 
 See the [setup guide](SETUP_GUIDE.md) for platform instructions. The [architecture](docs/ARCHITECTURE.md) maps `controller/`, `pipeline/`, `bots/` and `frontend-simple/`. The [data card](docs/DATA_CARD.md) and [model card](docs/MODEL_CARD.md) describe the dataset and the model. The generated files in `data/` and `models/` stay out of git, so a fresh clone has neither until you collect and train.

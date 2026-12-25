@@ -50,6 +50,7 @@ Accounts that must work (bots depend on them):
 | `vsftpd` | `vsftpd/vsftpd.log` | vsftpd native (`xferlog_std_format=NO`), UTC |
 | `dvwa`, `sar2html` | `<job>/access.log` | Apache combined; DVWA appends ` body="<raw POST body>"` |
 | `victim` | `victim/victim_app.log` | see below, UTC |
+| `wazuh` | `alerts/alerts.json` in the `wazuh-manager-logs` volume | Wazuh alert JSON. Only with the `soc` profile, and never scored |
 
 Victim app, after `%(asctime)s - %(levelname)s - `:
 - `Failed login attempt - User: <u> - IP: <ip>` (unchanged, the Wazuh rule matches it)

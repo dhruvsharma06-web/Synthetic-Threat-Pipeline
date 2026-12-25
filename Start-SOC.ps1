@@ -10,7 +10,7 @@ if (-not (Test-Path .env)) {
 }
 
 $profiles = @("--profile", "range", "--profile", "ml", "--profile", "ui")
-if ($Soc) { $profiles += @("--profile", "soc") }
+if ($Soc) { $profiles += @("--profile", "soc"); $env:WAZUH_ENABLED = "true" } else { $env:WAZUH_ENABLED = "false" }
 
 foreach ($d in "logs/cowrie", "logs/vsftpd", "logs/dvwa", "logs/sar2html", "logs/victim", "data/labels", "models") {
     New-Item -ItemType Directory -Force -Path $d | Out-Null
@@ -25,3 +25,4 @@ if ($Bots) {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 Write-Host "Range is up. Dashboard: http://localhost:8081   Grafana: http://localhost:3000" -ForegroundColor Green
+if ($Soc) { Write-Host "Wazuh: https://localhost   user admin, password WAZUH_INDEXER_PASSWORD from .env" -ForegroundColor Green }

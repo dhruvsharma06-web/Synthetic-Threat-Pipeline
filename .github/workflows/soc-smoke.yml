@@ -1,6 +1,6 @@
 name: SOC
 
-# Boots the range with Wazuh and follows one failed login from the victim app to an alert in the indexer.
+# Boots the range with Wazuh, follows one failed login to the indexer, then runs every bot and checks its alerts.
 on:
   workflow_dispatch:
   push:
@@ -13,6 +13,9 @@ on:
       - "local_decoder.xml"
       - "victim-laptop/**"
       - "start.sh"
+      - "promtail/**"
+      - "bots/**"
+      - "scripts/smoke_wazuh.py"
 
 permissions:
   contents: read
@@ -29,10 +32,12 @@ jobs:
       COMPOSE_PROFILES: range,soc
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
       - name: Start the range with Wazuh
         run: |
           sudo sysctl -w vm.max_map_count=262144
-          sed 's/^WAZUH_ENABLED=.*/WAZUH_ENABLED=true/' .env.example > .env
+          cp .env.example .env
           ./start.sh --soc
       - name: Indexer takes our password, default logins are refused
         run: |
@@ -64,6 +69,10 @@ jobs:
           done
           EOF
           timeout 180 bash "$RUNNER_TEMP/alert.sh"
+      - name: Every attack bot raises its alert on the dashboard's feed, normal bots stay quiet
+        run: |
+          pip install -q requests
+          python -m scripts.smoke_wazuh
       - name: Container logs
         if: failure()
         run: |

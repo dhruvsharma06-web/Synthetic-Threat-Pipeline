@@ -61,7 +61,9 @@ To let your friend attack from their own computer, set `HONEYPOT_BIND=0.0.0.0` a
 
 ## Optional SOC
 
-Set `WAZUH_ENABLED=true` in `.env`. On the Linux Docker host, run `sudo sysctl -w vm.max_map_count=262144` if the current value is lower. Start with `./start.sh --soc` on Linux or `powershell -ExecutionPolicy Bypass -File .\Start-SOC.ps1 -Soc` on Windows. Allow about 8 GB of RAM for Wazuh. Open the Wazuh dashboard at https://localhost and sign in as `admin`. The SOC workflow on GitHub starts this profile and follows a failed login to a Wazuh alert.
+On the Linux Docker host, run `sudo sysctl -w vm.max_map_count=262144` if the current value is lower. Start with `./start.sh --soc` on Linux or `powershell -ExecutionPolicy Bypass -File .\Start-SOC.ps1 -Soc` on Windows. Allow about 8 GB of RAM for Wazuh. Open the Wazuh dashboard at https://localhost and sign in as `admin`. Set `WAZUH_INDEXER_PASSWORD` and `WAZUH_API_PASSWORD` before the first start.
+
+One Wazuh agent, in the victim app's container, reads the logs of every honeypot. The rules in `local_rules.xml` add names for the attacks Wazuh does not know. Alerts of level 5 and up that name an IPv4 address also appear in the **Wazuh alerts** card on the Live page, next to the model's own alerts, so you can compare the two. To check it, run `python -m scripts.smoke_wazuh`: it runs all 13 bots and reports which rules each one raised. The SOC workflow on GitHub does the same.
 
 ## Stop
 
@@ -97,7 +99,7 @@ Open the dashboard at http://localhost:8081 locally. Port 3000 is Grafana. Port 
 | `DVWA_DB_ROOT_PASSWORD`, `DVWA_DB_PASSWORD` | Set database passwords before launch. |
 | `GRAFANA_ADMIN_PASSWORD` | Password for Grafana's `admin` user. |
 | `WAZUH_INDEXER_PASSWORD`, `WAZUH_API_PASSWORD` | Must be present, but only the optional SOC uses them. Allowed characters and length are in .env.example. Sign in to the Wazuh dashboard as `admin` with the first one. Changing it after the first start needs `docker compose --profile "*" down -v`. |
-| `WAZUH_ENABLED` | Controls the victim app's Wazuh integration. The profile switch selects the SOC services. |
+| `WAZUH_ENABLED` | Starts the Wazuh agent. `--soc` and `-Soc` set it for you. |
 | `BOT_HOURS`, `BOT_CONCURRENCY`, `BOT_SEED` | Scheduler duration, runs at the same time and reproducible plan, defaulting to 8 hours, 8 runs and seed 42. Reusing a seed repeats run IDs and source addresses. |
 | `HONEYPOT_BIND` | Address the honeypot ports listen on. Defaults to `127.0.0.1`. |
 | `API_WRITE_KEY` | Required. Used by the live worker to submit events. |

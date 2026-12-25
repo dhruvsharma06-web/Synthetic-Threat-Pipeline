@@ -8,7 +8,7 @@
 Everything is committed and pushed on `v2-pipeline`. GitHub Actions is the Docker test machine, because this laptop has no Docker:
 - **CI**: tests, lint, build, secret scan
 - **Range**: starts the whole lab, runs the bots, trains, times a live alert, records the demo video. Results are the run's `cards` and `demo` artifacts. A push that touches the lab runs about 30 minutes. `[full range]` in the commit message makes it 2 hours of traffic, `[skip range]` skips it.
-- **SOC**: starts Wazuh and checks that a failed login raises an alert
+- **SOC**: starts the range with Wazuh, runs all 13 bots (`scripts/smoke_wazuh.py`) and checks each attack's alert. Alerts reach the dashboard's Wazuh card through Promtail and Loki, job `wazuh`
 
 Full run 51329310658 (2 hours of traffic) met every measured PRD target:
 - 102,851 labelled events, at least 1,308 per attack type, no service restarted

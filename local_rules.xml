@@ -1,6 +1,111 @@
-<group name="custom_honeypot,">
-  <rule id="100005" level="10">
+<!-- Wazuh's own rules already cover failed FTP logins (11403, 11451) and scans full of 404s (31101, 31151).
+     These cover the rest of the range. Levels: 3 = seen, 5 = worth a look, 8 = attack, 10 and up = serious.
+     scripts/smoke_wazuh.py runs every bot against them. -->
+<group name="honeypot,victim_app,">
+  <rule id="100005" level="5">
     <decoded_as>custom_python_app</decoded_as>
-    <description>Honeypot Brute Force Attempt Detected</description>
+    <description>Victim app: failed login</description>
+    <mitre><id>T1110</id></mitre>
+    <group>authentication_failed,</group>
+  </rule>
+  <rule id="100006" level="10" frequency="8" timeframe="120">
+    <if_matched_sid>100005</if_matched_sid>
+    <same_source_ip />
+    <description>Victim app: password guessing</description>
+    <mitre><id>T1110</id></mitre>
+    <group>authentication_failures,</group>
+  </rule>
+</group>
+
+<group name="honeypot,cowrie,">
+  <rule id="100010" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="eventid">^cowrie.</field>
+    <description>Cowrie: events grouped</description>
+  </rule>
+  <rule id="100011" level="5">
+    <if_sid>100010</if_sid>
+    <field name="eventid">^cowrie.login.failed$</field>
+    <description>SSH: failed login</description>
+    <mitre><id>T1110</id></mitre>
+    <group>authentication_failed,</group>
+  </rule>
+  <rule id="100012" level="10" frequency="8" timeframe="120">
+    <if_matched_sid>100011</if_matched_sid>
+    <same_field>src_ip</same_field>
+    <description>SSH: password guessing</description>
+    <mitre><id>T1110</id></mitre>
+    <group>authentication_failures,</group>
+  </rule>
+  <rule id="100013" level="3">
+    <if_sid>100010</if_sid>
+    <field name="eventid">^cowrie.login.success$</field>
+    <description>SSH: login accepted</description>
+    <mitre><id>T1078</id></mitre>
+    <group>authentication_success,</group>
+  </rule>
+  <rule id="100014" level="5">
+    <if_sid>100010</if_sid>
+    <field name="eventid">^cowrie.command.input$</field>
+    <description>SSH: command typed</description>
+    <mitre><id>T1059</id></mitre>
+  </rule>
+  <rule id="100015" level="10">
+    <if_sid>100014</if_sid>
+    <field name="input" type="pcre2">(?i)\b(wget|curl|tftp|ftpget)\s+\S</field>
+    <description>SSH: download command typed</description>
+    <mitre><id>T1105</id></mitre>
+  </rule>
+  <rule id="100016" level="10">
+    <if_sid>100010</if_sid>
+    <field name="eventid">^cowrie.session.file_download$|^cowrie.session.file_upload$</field>
+    <description>SSH: file dropped on the honeypot</description>
+    <mitre><id>T1105</id></mitre>
+  </rule>
+</group>
+
+<group name="honeypot,vsftpd,">
+  <rule id="100020" level="5">
+    <if_sid>11404</if_sid>
+    <description>FTP: file uploaded</description>
+    <mitre><id>T1105</id></mitre>
+  </rule>
+  <rule id="100021" level="10">
+    <if_sid>100020</if_sid>
+    <regex type="pcre2">(?i)\.(php|sh|bin|exe|elf|py|pl|jsp|aspx?)", \d+ bytes</regex>
+    <description>FTP: script or program uploaded</description>
+    <mitre><id>T1105</id></mitre>
+  </rule>
+</group>
+
+<!-- The stock web rules miss most encoded attacks. 31108 is their "nothing wrong" rule for 2xx and 3xx replies. -->
+<group name="honeypot,web,attack,">
+  <rule id="100030" level="8">
+    <if_sid>31100, 31108</if_sid>
+    <url type="pcre2">(?i)(%27|')(%29|\))?(\+|%20|%2F%2A%2A%2F|/\*\*/)*(or|and|union|order|--|%23)(\W|$)|union(\+|%20|%2F%2A%2A%2F|/\*\*/)+select|\d(\+|%20|%2F%2A%2A%2F|/\*\*/)+or(\+|%20|%2F%2A%2A%2F|/\*\*/)+\d+(=|%3D)\d|=\d+(%27|%22)(\W|$)|information_schema</url>
+    <description>Web: SQL injection</description>
+    <mitre><id>T1190</id></mitre>
+    <group>sql_injection,</group>
+  </rule>
+  <rule id="100031" level="8">
+    <if_sid>31100, 31108</if_sid>
+    <url type="pcre2">(?i)%(25)?3C(/|%2F)?(script|img|svg|body|iframe)|on(error|load|mouseover|click)(=|%3D)|javascript(:|%3A)</url>
+    <description>Web: cross-site scripting</description>
+    <mitre><id>T1059.007</id></mitre>
+    <group>xss,</group>
+  </rule>
+  <rule id="100032" level="8">
+    <if_sid>31100, 31108</if_sid>
+    <url type="pcre2">(?i)(\.|%(25)?2e){2,}(/|\\|%(25)?2f|%(25)?5c)|=(/|%2f)(etc|proc|windows)(/|%2f)|php(:|%3a)(/|%2f){2}</url>
+    <description>Web: path traversal</description>
+    <mitre><id>T1083</id></mitre>
+    <group>path_traversal,</group>
+  </rule>
+  <rule id="100033" level="10">
+    <if_sid>31100, 31108</if_sid>
+    <regex type="pcre2">(?i) body="[^"]*(%3B|%7C|%26|%60|%0A|%24%28)(\+|%20|%60)*(id|whoami|uname|ls|pwd|cat|ps|wget|curl|nc|sh|bash)\b</regex>
+    <description>Web: command injection</description>
+    <mitre><id>T1059</id></mitre>
+    <group>command_injection,</group>
   </rule>
 </group>

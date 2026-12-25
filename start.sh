@@ -12,9 +12,10 @@ fi
 
 profiles=(--profile range --profile ml --profile ui)
 bots=false
+export WAZUH_ENABLED=false   # the agent is of no use without the soc profile
 for arg in "$@"; do
   case "$arg" in
-    --soc)  profiles+=(--profile soc) ;;
+    --soc)  profiles+=(--profile soc); WAZUH_ENABLED=true ;;
     --bots) bots=true ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
@@ -34,3 +35,4 @@ if $bots; then
   docker compose "${profiles[@]}" --profile bots up -d bots
 fi
 echo "Range is up. Dashboard: http://localhost:8081   Grafana: http://localhost:3000"
+if $WAZUH_ENABLED; then echo "Wazuh: https://localhost   user admin, password WAZUH_INDEXER_PASSWORD from .env"; fi

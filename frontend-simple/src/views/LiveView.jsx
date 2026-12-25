@@ -1,12 +1,14 @@
 import { useMemo } from "react";
 import { apiGet, lokiEntries } from "../api";
-import { ALL_JOBS, EVENTS_MS, WINDOW_MINUTES } from "../config";
+import { ALL_JOBS, EVENTS_MS, WAZUH_ALERTS, WAZUH_LIMIT, WINDOW_MINUTES } from "../config";
 import { usePoll } from "../hooks/usePoll";
 import { parseEntry } from "../logs";
 import { verdicts as buildVerdicts } from "../verdicts";
 import AlertList from "../components/AlertList";
 import EventList from "../components/EventList";
 import StateNote from "../components/StateNote";
+import WazuhList from "../components/WazuhList";
+import { wazuhGroups } from "../wazuh";
 import { num } from "../format";
 import { percentText, Ring, Traffic } from "../components/Charts";
 import { Hero } from "../components/StatRow";
@@ -15,10 +17,12 @@ import Icon from "../components/Icon";
 import WorldMap from "../WorldMap";
 
 const loadEvents = async (signal) => (await lokiEntries(ALL_JOBS, WINDOW_MINUTES, signal)).map(parseEntry);
+const loadWazuh = async (signal) => wazuhGroups(await lokiEntries(WAZUH_ALERTS, WINDOW_MINUTES, signal, WAZUH_LIMIT));
 const loadScored = async (signal) => (await apiGet("/alerts?limit=500&include_normal=true", signal)).alerts ?? [];
 
 export default function LiveView({ alerts, stats, onSelectIp }) {
   const events = usePoll(loadEvents, EVENTS_MS);
+  const wazuh = usePoll(loadWazuh, EVENTS_MS);
   const scored = usePoll(loadScored, EVENTS_MS);
   const flagged = alerts.data;
   const verdicts = useMemo(() => buildVerdicts(scored.data ?? [], flagged ?? []), [scored.data, flagged]);
@@ -62,6 +66,14 @@ export default function LiveView({ alerts, stats, onSelectIp }) {
         </div>
       </section>
       <section className="panel narrow feed">
+        <h2>Wazuh alerts</h2>
+        <StateNote state={wazuh.state} what="log (Loki)" hasData={!!wazuh.data}
+          empty={wazuh.data?.length === 0 ? `No Wazuh alerts in the last ${WINDOW_MINUTES} minutes. Wazuh runs only when the lab is started with --soc.` : null} />
+        <div className="scroll-y">
+          <WazuhList alerts={wazuh.data ?? []} onSelectIp={onSelectIp} />
+        </div>
+      </section>
+      <section className="panel full feed">
         <h2>Live events</h2>
         <StateNote state={scored.state} what="scoring" hasData={!!scored.data} />
         <StateNote state={events.state} what="log (Loki)" hasData={!!events.data}
