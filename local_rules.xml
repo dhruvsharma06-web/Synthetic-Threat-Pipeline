@@ -2,7 +2,8 @@
      These cover the rest of the range. Levels: 3 = seen, 5 = worth a look, 8 = attack, 10 and up = serious.
      scripts/smoke_wazuh.py runs every bot against them. -->
 <group name="honeypot,victim_app,">
-  <rule id="100005" level="5">
+  <!-- Not 5: the stock rule 2501, "authentication failure", would win the tie. -->
+  <rule id="100005" level="6">
     <decoded_as>custom_python_app</decoded_as>
     <description>Victim app: failed login</description>
     <mitre><id>T1110</id></mitre>
