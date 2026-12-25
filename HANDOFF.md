@@ -10,6 +10,8 @@ Everything is committed and pushed on `v2-pipeline`. GitHub Actions is the Docke
 - **Range**: starts the whole lab, runs the bots, trains, times a live alert, records the demo video. Results are the run's `cards` and `demo` artifacts. A push that touches the lab runs about 30 minutes. `[full range]` in the commit message makes it 2 hours of traffic, `[skip range]` skips it.
 - **SOC**: starts the range with Wazuh, runs all 13 bots (`scripts/smoke_wazuh.py`) and checks each attack's alert. Alerts reach the dashboard's Wazuh card through Promtail and Loki, job `wazuh`
 
+Wazuh run 51719951992 (2026-12-25): all 9 attack bots raised their rule, the 4 normal bots nothing of level 7 or more. A custom rule must have a higher level than a stock rule that also matches, or the stock one wins.
+
 Full run 51329310658 (2 hours of traffic) met every measured PRD target:
 - 102,851 labelled events, at least 1,308 per attack type, no service restarted
 - LightGBM precision, recall and type F1 1.00, false positives 0%, on 48 attack runs and 385 normal runs. The leak warning is on: bots are easy to tell apart. Cross-validated F1 0.93, recall on unfinished windows 0.88.
